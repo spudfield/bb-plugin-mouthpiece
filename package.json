@@ -48,9 +48,9 @@
   "bbMarketplace": {
     "category": "thread-content",
     "screenshots": [
-      "./assets/talking.jpg",
-      "./assets/listening.jpg",
-      "./assets/settings.jpg"
+      "./assets/talking.webp",
+      "./assets/indicators.webp",
+      "./assets/voices.webp"
     ]
   },
   "scripts": {

@@ -44,11 +44,11 @@ export const ridges = painted("ridges", "Ridges", 72, () => {
       rows.length = Math.min(rows.length, ROWS)
     }
     for (let i = rows.length - 1; i >= 0; i--) {
-      const far = (i + since) / ROWS, y = height - 2 - far * (height - 26), { heights, of } = rows[i], step = width / (heights.length - 1)
+      const far = (i + since) / ROWS, y = height - 2 - far * (height - 26), { heights, of } = rows[i], step = width / (heights.length - 1), rise = 34 - 12 * far
       const trace = () => heights.forEach((tall, x) => {
-        const at = x * step, up = y - tall * 34
+        const at = x * step, up = y - tall * rise
         if (!x) return g.moveTo(at, up)
-        const before = at - step, from = y - heights[x - 1] * 34
+        const before = at - step, from = y - heights[x - 1] * rise
         g.quadraticCurveTo(before, from, (before + at) / 2, (from + up) / 2)
       })
       // What is behind a ridge is hidden by it.

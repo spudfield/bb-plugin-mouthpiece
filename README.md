@@ -2,7 +2,7 @@
 
 Talk out loud with your agents in [BB](https://getbb.app), and hear them answer.
 
-![A thread in BB with Mouthpiece open over the composer](assets/talking.jpg)
+![Asking an agent a question out loud in BB. A voice reads its answer, shown beside a statue and a shoggoth over the message box](assets/talking.webp)
 
 Press the sound wave in the composer, or Ctrl+Shift+S, and say what you want done. When you pause, your words go to the thread's agent as an ordinary message, and a voice reads you its replies. Long ones are shortened, with the full text in the thread. You can talk over the voice, and keep talking while the agent works.
 
