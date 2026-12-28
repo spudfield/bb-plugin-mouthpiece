@@ -2,6 +2,8 @@
   "name": "bb-plugin-mouthpiece",
   "version": "0.1.0",
   "description": "Talk out loud with any thread's agent and hear it answer. Uses your ChatGPT plan through the Codex CLI, or Gemini Live with your own API key.",
+  "license": "MIT",
+  "author": "Else.am",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/spudfield/bb-plugin-mouthpiece.git"
