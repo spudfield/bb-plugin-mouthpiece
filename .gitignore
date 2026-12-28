@@ -1,0 +1,7 @@
+node_modules/
+dist/
+scratch/
+.DS_Store
+# Recorded speech for probe/
+*.wav
+*.aiff

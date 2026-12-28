@@ -1,0 +1,78 @@
+{
+  "name": "bb-plugin-mouthpiece",
+  "version": "0.1.0",
+  "description": "Talk out loud with any thread's agent and hear it answer. Uses your ChatGPT plan through the Codex CLI, or Gemini Live with your own API key.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/spudfield/bb-plugin-mouthpiece.git"
+  },
+  "type": "module",
+  "keywords": [
+    "bb-plugin",
+    "voice",
+    "speech",
+    "audio",
+    "microphone",
+    "hands-free",
+    "chatgpt",
+    "codex",
+    "gemini",
+    "realtime"
+  ],
+  "engines": {
+    "bb": ">=0.52",
+    "bbPluginSdk": ">=0.6.255"
+  },
+  "files": [
+    "dist",
+    "!dist/*.map",
+    "assets",
+    "lib",
+    "skills",
+    "tsconfig.json",
+    "*.ts",
+    "*.tsx",
+    "*.md"
+  ],
+  "bb": {
+    "name": "Mouthpiece",
+    "description": "Talk out loud with any thread's agent and hear it answer. Uses your ChatGPT plan through the Codex CLI, or Gemini Live with your own API key.",
+    "branding": {
+      "icon": "./assets/icon.svg"
+    },
+    "server": "./server.ts",
+    "app": "./app.tsx"
+  },
+  "bbMarketplace": {
+    "category": "thread-content",
+    "screenshots": [
+      "./assets/talking.jpg",
+      "./assets/listening.jpg",
+      "./assets/settings.jpg"
+    ]
+  },
+  "scripts": {
+    "check": "tsc && git diff --no-index --exit-code provider.ts skills/extend-mouthpiece/voice-provider/provider.ts && git diff --no-index --exit-code indicator.ts skills/extend-mouthpiece/indicator/indicator.ts",
+    "prepublishOnly": "npm run check && bb plugin build && node notices.mjs"
+  },
+  "dependencies": {
+    "@get-bb/plugin-sdk": "0.6.255",
+    "opusscript": "0.1.1",
+    "werift": "0.29.4"
+  },
+  "devDependencies": {
+    "@radix-ui/react-dropdown-menu": "^2.2.2",
+    "@radix-ui/react-popover": "^1.5.1",
+    "@radix-ui/react-tooltip": "^1.5.1",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "better-sqlite3": "^13.0.3",
+    "clsx": "^2.1.1",
+    "hono": "^4.11.9",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "typescript": "^5.7.0"
+  }
+}
