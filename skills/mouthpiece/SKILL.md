@@ -15,7 +15,11 @@ While the user talks, their words reach you as ordinary messages, each with a no
 - The microphone button next to "Stop talking" mutes.
 - Right-clicking the sound wave button, or pressing Shift+F10 on it, opens a popup to pick the voice provider, the voice and the volume, with a button to all of Mouthpiece's settings. While the user talks, right-clicking "Stop talking" opens the same popup.
 - Mouthpiece uses the microphone picked for BB's own voice input: right-click BB's microphone button in the composer. A change applies from the next talk. If that microphone is not connected, the browser uses another.
-- In a new thread, the first thing the user says starts the thread.
+- The user's words are sent about two seconds after they pause, or four if they stopped mid-sentence. Until then they show in the message box, if it is empty. The user can still type and send as usual.
+- Speaking interrupts the voice.
+- In a new thread, the first thing the user says starts the thread. Sending a typed message there instead starts the thread and stops talking.
+- Talking goes on while the user looks at another page. The bottom of the sidebar then shows the thread's title, which leads back to it, the talk indicator, and buttons to mute and stop. On a phone, or with the sidebar closed, a small bar at the top of the page does.
+- The voice doesn't read out code, file paths, logs or long lists: it says in a few words what they are. It gets only the first 4,000 characters of your final message.
 - Saying just "stop" or "cancel" while you work stops your turn. So do short forms such as "cancel that" or "please stop". Any longer sentence with those words reaches you as an ordinary message.
 - A thread has one talk at a time, and so do all BB windows of one browser: starting another ends the first.
 - The voice tells the user when you ask a question with a prompt or need an approval. They answer it in the thread. A question you ask in an ordinary message can be answered out loud.
@@ -58,7 +62,7 @@ Gemini Live:
 While the user talks, the voice provider they picked (OpenAI for ChatGPT, Google for Gemini Live) gets:
 
 - the microphone's sound, unless it is muted
-- the thread's title and its last 8 messages
+- the thread's title and its last 8 messages, each cut to 700 characters
 - what you write, and short descriptions of what you are doing, such as the commands you run
 - the user's custom instructions
 
@@ -68,4 +72,5 @@ This happens whatever model you run on.
 
 - Mouthpiece shows an error saying what to do. Follow it. Under Voice provider in Mouthpiece's settings, the reason talking can't start is shown in place of the Voice list.
 - The browser allows the microphone only over https, or on the computer BB runs on.
+- If the voice hears itself, the user needs headphones or a lower volume.
 - `bb plugin logs mouthpiece` shows Mouthpiece's log.
