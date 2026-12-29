@@ -47,11 +47,7 @@
   },
   "bbMarketplace": {
     "category": "thread-content",
-    "screenshots": [
-      "./assets/talking.webp",
-      "./assets/indicators.webp",
-      "./assets/voices.webp"
-    ]
+    "screenshots": ["./assets/talking.webp", "./assets/settings.webp"]
   },
   "scripts": {
     "check": "tsc && git diff --no-index --exit-code provider.ts skills/extend-mouthpiece/voice-provider/provider.ts && git diff --no-index --exit-code indicator.ts skills/extend-mouthpiece/indicator/indicator.ts",

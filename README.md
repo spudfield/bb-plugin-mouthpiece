@@ -2,7 +2,10 @@
 
 Extensible voice mode for [bb](https://getbb.app) with a speech-to-speech model on top of any thread. Uses the GPT-Live model through codex (sub usage), Gemini Live with an API key, or add your own provider.
 
-![Asking an agent a question out loud in BB. A voice reads its answer, shown beside a statue and a shoggoth over the message box](assets/talking.webp)
+<p>
+  <img src="https://raw.githubusercontent.com/spudfield/bb-plugin-mouthpiece/main/assets/talking.webp" width="49%" alt="Asking an agent what to build next, out loud. Its answer is spoken and shown beside a statue and a shoggoth over the message box">
+  <img src="https://raw.githubusercontent.com/spudfield/bb-plugin-mouthpiece/main/assets/settings.webp" width="49%" alt="Mouthpiece's settings: trying four visual indicators, then hearing a voice and picking it">
+</p>
 
 ### How it works
 
