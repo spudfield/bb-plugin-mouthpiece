@@ -7,6 +7,7 @@ import type { BbPluginApi, ExperimentalPluginWebSocket as Socket } from "@get-bb
 import { AGENT_EVENTS, Call, UPDATES, type Agent, type AgentEvent, type CallEvent } from "./lib/call.ts"
 import { CODEX, provideCodex } from "./lib/providers/codex.ts"
 import { GeminiSettings, provideGemini, THINKING } from "./lib/providers/gemini.ts"
+import { spokenNote } from "./lib/spoken.ts"
 import { parseSpawn, ThreadAgent } from "./lib/thread-agent.ts"
 import { problem } from "./lib/voice.ts"
 import { providers, type Offered, type Turn, type VoiceProvider } from "./provider.ts"
@@ -226,11 +227,15 @@ export default async function plugin(bb: BbPluginApi) {
     if (target.kind === "client") {
       const name = typeof target.name === "string" ? target.name.trim() : ""
       const about = typeof target.about === "string" ? target.about.trim() : ""
+      let told = false
       agent = {
         who: [name ? `You are an agent called ${name}.` : "You are an agent.", about].filter(Boolean).join(" "),
         history: turns(target.history).slice(-HISTORY),
         working: target.working === true,
-        send: async (text, steer) => send({ type: "request", text, steer }),
+        send: async (text, steer) => {
+          send({ type: "request", text, note: spokenNote(told), steer })
+          told = true
+        },
         stop: async () => send({ type: "stop" }),
       }
     } else if (target.kind === "thread" || target.kind === "new-thread") {

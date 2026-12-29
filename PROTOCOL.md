@@ -182,13 +182,14 @@ The line the voice is speaking, sent as it speaks. Each `text` is the whole line
 The user started talking, or the voice cut itself off. The client must drop any of the voice's audio not yet played.
 
 ```json
-{ "type": "request", "text": "count the text files", "steer": false }
+{ "type": "request", "text": "count the text files", "note": "<talk>…</talk>", "steer": false }
 { "type": "stop" }
 ```
 
 Only with a `client` agent. The client answers both with `agent` messages.
 
 - `request`: the client gives the agent `text`, what the user just said, as their message, or as their answer to a question the agent is waiting on. `steer` is true when the agent is in the middle of a turn. What the user says comes as `request`s, about two seconds after they finish. One sentence comes as several only if they pause in it for four seconds or so.
+- `note`, with a `request`: tells the agent that the words were spoken and how to answer. The client gives it to the agent as it is, along with `text`, and doesn't show it to the user. The first one of a call says it all and later ones only that the words were spoken. So when `text` didn't reach the agent, or answered a question, the client keeps its `note` and gives that with the next message instead of the next one's own. Since Mouthpiece 0.1.1.
 - `stop`: the client stops the agent's turn. It is sent when the user says just "stop" or "cancel" (or a short form such as "cancel that") while the agent is working. Those words don't also come as a `request`.
 
 ```json

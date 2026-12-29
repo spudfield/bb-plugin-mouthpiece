@@ -79,7 +79,7 @@ Versions:
 
 - Fixes and additions are 0.1.x.
 - A release that breaks `PROTOCOL.md` for its clients must be 0.2.0, with a new protocol number.
-- Copies of Too Many Agents take new versions within `^0.1.0` by themselves. Once 0.2.0 is out, a fix for them is a 0.1.x published with `npm publish --tag v0.1`, so that `latest` stays on 0.2.
+- Copies of Too Many Agents take new versions within `^0.1.1` by themselves. Once 0.2.0 is out, a fix for them is a 0.1.x published with `npm publish --tag v0.1`, so that `latest` stays on 0.2.
 - A release that needs a newer BB must raise `engines.bb` and `engines.bbPluginSdk` in `package.json`. Older BBs then stay on the last version that works for them.
 
 The repository must stay public, because npm and the marketplace take the author, pictures and links from it.

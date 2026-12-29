@@ -55,8 +55,8 @@ export type CallEvent =
   /** The voice's current line, as it speaks; `done` once it finished or was cut off. */
   | { type: "voice"; text: string; done: boolean }
   | { type: "flush" }
-  /** For a client agent: give the agent the user's words, or stop its turn. */
-  | { type: "request"; text: string; steer: boolean }
+  /** For a client agent: give the agent the user's words, with a note the user doesn't see, or stop its turn. */
+  | { type: "request"; text: string; note: string; steer: boolean }
   | { type: "stop" }
   /** For a thread agent: what it is doing, and the thread a new-thread call started. */
   | { type: "agent"; status: "working" | "done" | "failed"; request?: string; step?: string }

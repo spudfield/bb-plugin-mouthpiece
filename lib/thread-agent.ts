@@ -2,17 +2,13 @@
 // messages; what the agent does is read from the thread's events.
 import type { BbPluginApi } from "@get-bb/plugin-sdk"
 import type { Agent, AgentEvent, CallEvent } from "./call.ts"
+import { spokenNote } from "./spoken.ts"
 import type { Turn } from "../provider.ts"
 
 export type SpawnChoice = Omit<Parameters<BbPluginApi["sdk"]["threads"]["spawn"]>[0], "input" | "prompt">
 
 type Input = Extract<NonNullable<Parameters<BbPluginApi["sdk"]["threads"]["send"]>[0]["input"]>[number], { type: "text" }>
 
-// What the agent is told with the user's words, which the user doesn't see: all of it with a talk's first
-// message, and that they were spoken with each one after. What they type meanwhile comes without it.
-const FIRST_SPOKEN = "The user is talking with you out loud, through Mouthpiece. This message is their speech, transcribed: take spoken forms as they were meant (\"rain dot txt\" is rain.txt). What you write is read aloud to them, and they hear nothing until you write something, so answer in a sentence or two of plain talk before you plan or work. Begin your final message with the answer, in plain sentences: after a long message's opening, the rest is only summed up, and code, file paths and long lists are not read out. Later spoken messages carry a short note that they were spoken."
-const SPOKEN = "Spoken through Mouthpiece."
-const hidden = (text: string): Input => ({ type: "text", text: `<talk>${text}</talk>`, mentions: [], visibility: "agent-only" })
 
 // How far back a thread is read for its latest messages, 100 events at a time.
 const HISTORY_PAGES = 5
@@ -81,7 +77,7 @@ export class ThreadAgent implements Agent {
     try {
       // A request that comes while the first is still starting the thread goes to that thread.
       await this.starting?.catch(() => {})
-      const input: Input[] = [{ type: "text", text, mentions: [] }, hidden(this.told ? SPOKEN : FIRST_SPOKEN)]
+      const input: Input[] = [{ type: "text", text, mentions: [] }, { type: "text", text: spokenNote(this.told), mentions: [], visibility: "agent-only" }]
       if (this.threadId) await this.bb.sdk.threads.send({ threadId: this.threadId, mode: "auto", input })
       else await (this.starting = this.start(input))
       this.told = true
