@@ -1,17 +1,18 @@
-Press the sound wave in the composer, or Ctrl+Shift+S, and say what you want done. When you pause, your words go to the thread's agent as an ordinary message, and a voice reads you its replies. Start talking and the voice goes quiet. Say "stop" and the agent stops.
+### How it works
 
-While the agent works, the voice can tell you how it's going: never, now and then, or at every step. Pick the voice you like and what moves on screen while you talk, or ask an agent to make you a new one.
+The voice ('mouthpiece') is a separate live model that listens to you and speaks for the agent. The agent still does all the thinking and the work, so it works with agents of any provider.
 
-## What it needs
+### Providers
 
-- BB 0.52 or later, and a microphone.
-- **ChatGPT**, on your ChatGPT plan: the Codex CLI, signed in with `codex login` on the computer that runs BB. This part of Codex is experimental and could change.
-- Or **Gemini Live**: your own Gemini API key. Google may charge it for the time you talk.
+- GPT-Live through your ChatGPT plan (using the official Codex app-server, no auth tokens)
+- Gemini Live 1 with a Google API key
+- Prompt your own provider plugin for anything else. [Contributions welcome](https://github.com/spudfield/bb-plugin-mouthpiece).
 
-It works with agents of any provider.
+### Customizing
 
-## Privacy
+- Change voices, visualizer, and how the voice model acts
+- Create your own visualizer by prompting for a new small plugin
 
-While you talk, OpenAI or Google, whichever voice you picked, gets your microphone's sound, the thread's title and latest messages, what the agent writes and does, and your custom instructions. Mouthpiece keeps no recordings.
+### Using it
 
-If you pick a ChatGPT voice other than your account's own, Mouthpiece switches your account to it for a moment as you start talking, then back.
+Press the sound wave in the composer, or Ctrl+Shift+S to start a voice session. When you pause, your words go to the thread's agent as an ordinary message. The voice will give quick answers and read the underlying agent's replies. You can interrupt the voice at any point. Say "stop" and the agent stops.

@@ -1,7 +1,7 @@
 // A few seconds of talk, over and over, to show an indicator with: the user asks, the agent works, then answers.
 import type { Moment } from "../indicator"
 
-const ANSWER = "All of the tests pass now, and the tide clock is running again.".split(" ")
+const ANSWER = "All of the tests pass now, and the clock is running again.".split(" ")
 
 /** Loudness as speech has it: syllables, some stronger than others, with a breath between phrases. */
 function speech(seconds: number) {

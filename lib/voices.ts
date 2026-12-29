@@ -17,7 +17,7 @@ const LANGUAGES: Record<string, string> = {
 
 interface Settings {
   selected: string
-  voices: { voice: string; name: string; description: string | null; accent: string | null }[]
+  voices: { voice: string; name: string; description: string | null; accent: string | null; previewUrl?: string | null }[]
 }
 
 // A write takes about a second to reach new sessions.
@@ -37,6 +37,8 @@ export class Voices {
   private current: string | null = null
   private lastWrite = 0
   private list: { at: number; voices: Voice[] } | null = null
+  /** Where OpenAI keeps each voice's sample. */
+  private samples = new Map<string, string>()
   private busy = false
   private waiting: { want: string | null; go: () => void }[] = []
   private readonly codex: CodexHost
@@ -53,6 +55,15 @@ export class Voices {
   async status(): Promise<{ voices: Voice[]; own: string | null }> {
     const voices = await this.voices()
     return { voices, own: this.own }
+  }
+
+  async sample(voice: string) {
+    await this.voices()
+    const url = this.samples.get(voice)
+    if (!url) throw new Error("This voice has no sample.")
+    const response = await fetch(url, { signal: AbortSignal.timeout(8_000) }).catch(() => null)
+    if (!response?.ok) throw new Error("Couldn't load the sample. Check your internet connection, then try again.")
+    return new Uint8Array(await response.arrayBuffer())
   }
 
   /**
@@ -161,6 +172,7 @@ export class Voices {
         language: LANGUAGES[accent?.split(/[ (]/)[0] ?? ""] ?? null,
       })),
     }
+    this.samples = new Map(settings.voices.flatMap(({ voice, previewUrl }) => previewUrl ? [[voice, previewUrl]] : []))
     if (!this.switched) this.own = this.current = settings.selected
     return settings.selected
   }

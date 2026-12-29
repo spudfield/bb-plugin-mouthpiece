@@ -26,9 +26,9 @@ export default async function plugin(bb: BbPluginApi) {
     updates: {
       type: "select",
       label: "Spoken updates",
-      description: "How many of the agent's progress messages you hear while it works, each summed up in a sentence. You always hear its answers and questions.",
+      description: "How many of the agent's progress messages you hear while it works. You always hear its answers and questions.",
       options: [...UPDATES],
-      experimental_optionLabels: { none: "None", some: "One per 20 seconds", all: "All of them" },
+      experimental_optionLabels: { none: "None", some: "Every 20s max", all: "All of them" },
       default: "some",
     },
     instructions: {
@@ -40,14 +40,14 @@ export default async function plugin(bb: BbPluginApi) {
     },
     idleMinutes: {
       type: "number",
-      label: "Stop when idle (minutes)",
-      description: "Talking stops after this many minutes with nobody speaking and the agent not working. 0 means never.",
+      label: "Idle timeout",
+      description: "Hangs up after this many minutes with nobody speaking while the agent is NOT working. 0 means never.",
       default: 5,
     },
     awayMinutes: {
       type: "number",
-      label: "Stop when you're away (minutes)",
-      description: "Talking stops after this many minutes without a word from you, spoken or typed, even while the agent works. 0 means never.",
+      label: "Timeout when working",
+      description: "Hangs up after this many minutes without a word from you, even while the agent works. 0 means never.",
       default: 30,
     },
   })
@@ -75,7 +75,7 @@ export default async function plugin(bb: BbPluginApi) {
   bb.events.on("interaction.pending", ({ thread, interaction }) => {
     const payload = interaction.payload as { kind?: string; title?: string; questions?: { prompt?: string }[] }
     const asked = payload.kind === "user_question" ? (payload.questions ?? []).map((question) => question.prompt ?? "").join(" ").trim() : payload.kind === "approval" ? "" : payload.title ?? ""
-    void threadCalls.get(thread.id)?.agent.asks(payload.kind === "approval" ? "I need your approval to continue. You'll find the request in the thread." : `${asked || "I need something from you."} You can answer in the thread.`)
+    void threadCalls.get(thread.id)?.agent.asks(payload.kind === "approval" ? "I need your approval to continue." : `${asked || "I need something from you."} You can answer in the thread.`)
   })
   bb.events.on("thread.failed", ({ thread, error }) => void threadCalls.get(thread.id)?.agent.failed(error ?? null))
   bb.events.on("thread.archived", ({ thread }) => void threadCalls.get(thread.id)?.call.end("The thread was archived."))
@@ -108,6 +108,16 @@ export default async function plugin(bb: BbPluginApi) {
       else await bb.storage.kv.set(`voice:${provider.id}`, voice)
     }
     return c.json({ ok: true })
+  })
+
+  // A few seconds of a voice, which the browser then keeps: one may have been made for this.
+  bb.http.route("GET", "/sample", async (c) => {
+    const provider = providers().get(c.req.query("provider") ?? ""), voice = c.req.query("voice")
+    if (!provider?.sample || !voice) return c.json({ error: "This voice has no sample." }, 400)
+    try {
+      const sound = await within(STATUS_MS, provider.sample(voice), `${provider.name} isn't responding. Try again.`)
+      return new Response(new Uint8Array(sound), { headers: { "content-type": "application/octet-stream", "cache-control": "private, max-age=604800" } })
+    } catch (error) { return c.json({ error: problem(error) }, 502) }
   })
 
   bb.http.route("POST", "/star", async (c) => {
@@ -143,7 +153,7 @@ export default async function plugin(bb: BbPluginApi) {
     const named = ({ id, name, pluginId }: Offered) => ({ id, name, pluginId })
     // The built-in one first, then by name.
     const all = [...providers().values()].map(named).sort((a, b) => Number(b.id === CODEX) - Number(a.id === CODEX) || a.name.localeCompare(b.name))
-    const from = { protocol: PROTOCOL, talking: calls.size, provider: { id, name, pluginId: provider?.pluginId }, providers: all }
+    const from = { protocol: PROTOCOL, talking: calls.size, provider: { id, name, pluginId: provider?.pluginId }, providers: all, samples: !!provider?.sample }
     try {
       if (!provider) throw new Error(off(name))
       return c.json({ ...from, available: true, problem: null, ...await choices(provider, c.req.query("locale")) })

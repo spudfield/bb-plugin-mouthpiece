@@ -9,7 +9,7 @@ Mouthpiece is the BB plugin for talking out loud with agents. You can add two th
 
 | To make | Copy this folder | Contract file (read it) | File you write |
 |---|---|---|---|
-| A talk indicator: what moves over the message box while the user talks | `indicator/` (a ring that beats) | `indicator.ts` | `app.ts` |
+| A talk indicator, "Visual indicator" in the settings: what moves over the message box while the user talks | `indicator/` (a ring that beats) | `indicator.ts` | `app.ts` |
 | A voice provider: the service the voices come from | `voice-provider/` (it hums) | `provider.ts` | `server.ts` |
 
 Both folders are in this skill's folder, beside this `SKILL.md`, and work as they are.
@@ -33,7 +33,7 @@ Below, `<folder>` is the full path of your new copy and `<id>` is the new plugin
 4. In `<folder>`, run `npm install`, then `npm run check`. The check must pass with no errors.
 5. Run `bb plugin install <folder> --yes`. Then run `bb plugin list` to see that the plugin is running. If it isn't, `bb plugin logs <id>` says why.
 6. After any later edit, run `npm run check` in `<folder>`, then `bb plugin reload <id>`, which rebuilds the plugin and restarts it.
-7. Tell the user to pick it in Mouthpiece's settings, under "Talk indicator" or "Voice provider". To get there: open BB's Settings, then Mouthpiece under Plugins in the sidebar. It appears there at once, or after reloading the page.
+7. Tell the user to pick it in Mouthpiece's settings, under "Visual indicator" or "Provider". To get there: open BB's Settings, then Mouthpiece under Plugins in the sidebar. It appears there at once, or after reloading the page.
 
 ## A talk indicator
 
@@ -91,10 +91,12 @@ Mouthpiece decides when each line is said: one at a time, and only while nobody 
 
 List every voice the service has in `status()`, with its `language`, `accent` and `description`. Mouthpiece adds stars, and a search box and a language filter to long lists. If a language has more than about 30 voices, set `more: true` on all but the best of them: they then show only in a search or after "Show all". Keep a voice's `id` the same from one time to the next, since the user's choice and stars are kept by it. The default voice's id must be the id of a voice in the list.
 
+To let the user hear a voice before picking it, add `sample(voice)`, which returns a few seconds of it as a sound file, such as MP3 or WAV. Use the service's own samples if it has them. If you have to make one, use its cheapest model: the user pays for it. Without `sample`, the voices have no speaker button.
+
 `open()` must return the session at once. Read settings, which are asynchronous, inside the session, before it calls `on.live()`.
 
 The service must accept text to say at any time during a talk: the agent often has something to say that nobody just asked for. Check this before you start. A model that only answers what it hears won't work. Gemini Live 1 can do it, and Gemini Live Duplex 1 can't.
 
 Prefer separate speech-to-text and text-to-speech: such a voice says only what it is given. If you use a model that holds a conversation, you must tell it that the agent answers, not the model. Give each line a label that says what to do with it, such as "(Say this line now)", or the model may answer the line. See the prompts in `lib/providers/codex.ts` and `lib/providers/gemini.ts` in Mouthpiece's folder (`rootDir` of `mouthpiece` in `bb plugin list --json`).
 
-To test, ask the user to pick the provider under "Voice provider" in Mouthpiece's settings and talk.
+To test, ask the user to pick it under "Provider" in Mouthpiece's settings and talk.

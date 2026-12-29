@@ -80,7 +80,7 @@ export function provideCodex(bb: BbPluginApi) {
 
 class CodexVoice implements VoiceProvider {
   readonly id = CODEX
-  readonly name = "ChatGPT through Codex"
+  readonly name = "GPT-Live through Codex"
   private readonly codex: CodexHost
   private readonly voices: Voices
   private readonly log: (message: string) => void
@@ -100,6 +100,8 @@ class CodexVoice implements VoiceProvider {
     })
     return { voices, voice: own }
   }
+
+  sample(voice: string) { return this.voices.sample(voice) }
 
   open(options: SessionOptions) {
     const session = new CodexSession(this.codex, options)

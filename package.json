@@ -1,7 +1,7 @@
 {
   "name": "bb-plugin-mouthpiece",
   "version": "0.1.0",
-  "description": "Talk out loud with any thread's agent and hear it answer. Uses your ChatGPT plan through the Codex CLI, or Gemini Live with your own API key.",
+  "description": "Extensible voice mode for bb with a speech-to-speech model on top of any thread. Uses the GPT-Live model through codex (sub usage), Gemini Live with an API key, or add your own provider.",
   "license": "MIT",
   "author": "Else.am",
   "repository": {
@@ -38,7 +38,7 @@
   ],
   "bb": {
     "name": "Mouthpiece",
-    "description": "Talk out loud with any thread's agent and hear it answer. Uses your ChatGPT plan through the Codex CLI, or Gemini Live with your own API key.",
+    "description": "Extensible voice mode for bb with a speech-to-speech model on top of any thread. Uses the GPT-Live model through codex (sub usage), Gemini Live with an API key, or add your own provider.",
     "branding": {
       "icon": "./assets/icon.svg"
     },

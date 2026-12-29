@@ -6,7 +6,7 @@ import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { BbPluginApi } from "@get-bb/plugin-sdk"
 import { provide, type SessionOptions, type Turn, type VoiceSession } from "../../provider.ts"
-import { GEMINI_API, geminiVoices, KEY_REFUSED } from "../gemini-voices.ts"
+import { GEMINI_API, geminiSample, geminiVoices, KEY_REFUSED } from "../gemini-voices.ts"
 
 export const THINKING = ["minimal", "low", "medium", "high"] as const
 export type Thinking = typeof THINKING[number]
@@ -90,7 +90,7 @@ export function provideGemini(bb: BbPluginApi, settings: GeminiSettings) {
   }
   provide(bb, {
     id: "gemini-live",
-    name: "Gemini Live",
+    name: "Gemini Live 1",
     hears: HEARS,
     speaks: SPEAKS,
     async status(locale = "en") {
@@ -100,6 +100,7 @@ export function provideGemini(bb: BbPluginApi, settings: GeminiSettings) {
       const own = voices.find(({ id }) => id.startsWith(`${locale.toLowerCase()}-`)) ?? voices.find((voice) => voice.language === language)
       return { voices, voice: own?.id ?? DEFAULT_VOICE }
     },
+    sample: async (voice) => geminiSample(key(), voice),
     open(options) {
       const session = new GeminiSession(options)
       settings.thinking().then((level) => session.start(key(), level)).catch((error: Error) => session.fail(error.message))

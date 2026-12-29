@@ -10,7 +10,7 @@ vec3 sunlight(float t) {
 }`
 
 /** A sun over the edge of the box, with no edge of its own. It grows with the sound, and stays as bright while someone talks. */
-export const sun = shaded("sun", "Sun", 72, `${SUNLIGHT}
+export const sun = shaded("sun", "Orb", 72, `${SUNLIGHT}
 vec4 paint(vec2 at) {
   vec2 p = at - vec2(size.x * .5, -5.);
   float around = atan(p.y, p.x), r = 19. + swell * 22. + level * 4. + sin(time * .9) + working * 2. * sin(time * 1.8);

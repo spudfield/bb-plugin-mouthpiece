@@ -24,8 +24,8 @@ Both sides ignore message types and fields they don't know. New features add mes
   "talking": 0,
   "available": true,
   "problem": null,
-  "provider": { "id": "codex", "name": "ChatGPT through Codex", "pluginId": "mouthpiece" },
-  "providers": [{ "id": "codex", "name": "ChatGPT through Codex", "pluginId": "mouthpiece" }],
+  "provider": { "id": "codex", "name": "GPT-Live through Codex", "pluginId": "mouthpiece" },
+  "providers": [{ "id": "codex", "name": "GPT-Live through Codex", "pluginId": "mouthpiece" }],
   "voices": [{ "id": "cove", "name": "Cove", "description": "Composed and direct", "accent": "English (United States)", "language": "en", "starred": false }],
   "voice": "maple"
 }

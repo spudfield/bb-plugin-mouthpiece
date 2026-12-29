@@ -32,3 +32,22 @@ export async function geminiVoices(key: string): Promise<Voice[]> {
   kept = { key, at: Date.now(), voices }
   return voices
 }
+
+/** Google has no samples of its voices, so its cheapest text-to-speech model, which has the same ones, says a line. It costs about a tenth of a cent. */
+export async function geminiSample(key: string, voice: string) {
+  const response = await fetch(`https://${GEMINI_API}/interactions`, {
+    method: "POST",
+    headers: { "x-goog-api-key": key, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "gemini-3.8-flash-lite-tts",
+      input: [{ type: "user_input", content: [{ type: "text", text: "Hi there. What are we working on today?" }] }],
+      response_format: { type: "audio" },
+      generation_config: { speech_config: [{ voice }] },
+    }),
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => { throw new Error("Couldn't reach Google. Check your internet connection, then try again.") })
+  const body = await response.json().catch(() => ({})) as { steps?: { content?: { type: string; data?: string }[] }[]; error?: { message?: string } }
+  const sound = body.steps?.flatMap(({ content }) => content ?? []).find(({ type }) => type === "audio")?.data
+  if (!sound) throw new Error(`Google couldn't make a sample: ${body.error?.message ?? response.status}`)
+  return new Uint8Array(Buffer.from(sound, "base64"))
+}

@@ -7,6 +7,7 @@ import * as Popover from "@radix-ui/react-popover"
 import * as Tooltip from "@radix-ui/react-tooltip"
 import { Fragment, memo, useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type MouseEvent, type ReactElement, type ReactNode, type RefObject } from "react"
 import { createPortal } from "react-dom"
+import { toast } from "sonner"
 import {
   definePluginApp, experimental_Icon as Icon, experimental_threadDisplayTitle as displayTitle, experimental_ThreadTitleText as ThreadTitleText,
   experimental_useCommandShortcut as useCommandShortcut, experimental_useThread as useThread, useBbNavigate, useComposer,
@@ -14,7 +15,7 @@ import {
 import { cn } from "@/lib/utils"
 import { addIndicator, CHANGED, indicators, registered, type Indicator, type Moment } from "@/indicator"
 import { OWN, pick, picked, pickedIndicator } from "@/lib/indicators"
-import { playVolume } from "@/lib/audio"
+import { playSample, playVolume } from "@/lib/audio"
 import { pretend } from "@/lib/pretend"
 import { SILENCE } from "@/lib/sound"
 import { themeColors } from "@/lib/theme"
@@ -207,9 +208,9 @@ const QuickSettings = memo(function QuickSettings() {
         <h2 className="text-sm font-semibold">Mouthpiece</h2>
         <Popover.Close aria-label="Close" className={cn(button, "w-9")}><Icon name="X" className="size-4" /></Popover.Close>
       </div>
-      {status && <ChoiceList label="Voice provider" choices={status.providers} chosen={status.provider.id} onChoose={chooseProvider} />}
+      {status && <ChoiceList label="Provider" choices={status.providers} chosen={status.provider.id} onChoose={chooseProvider} />}
       {note ? <p role="status" className="px-1 text-sm text-muted-foreground">{note}</p>
-        : status && <ChoiceList key={status.provider.id} label="Voice" choices={status.voices} chosen={status.voice} onChoose={choose} onStar={star} />}
+        : status && <ChoiceList key={status.provider.id} label="Voice" choices={status.voices} chosen={status.voice} onChoose={choose} onStar={star} samples={status.samples ? status.provider.id : undefined} />}
       <div className="space-y-2">
         <p className="px-1 text-xs font-medium text-muted-foreground">Volume</p>
         <div className="px-1"><VolumeSlider /></div>
@@ -266,9 +267,10 @@ function VolumeSlider({ className }: { className?: string }) {
 
 /**
  * A list to pick from, with the picked one in view. A long one can be searched, and narrowed to a language when it has several.
- * With `onStar`, what the user starred comes first.
+ * With `onStar`, what the user starred comes first. With `samples`, the id of their provider, each voice can be heard.
  */
-function ChoiceList({ label, choices, chosen, onChoose, onStar }: Choosing & { onStar?: Star }) {
+function ChoiceList({ label, choices, chosen, onChoose, onStar, samples }: Choosing & { onStar?: Star; samples?: string }) {
+  const { heard, hear } = useSample(samples)
   const list = useRef<HTMLDivElement>(null)
   const languages = useMemo(() => languagesOf(choices), [choices])
   const [language, setLanguage] = useState(() => {
@@ -326,7 +328,7 @@ function ChoiceList({ label, choices, chosen, onChoose, onStar }: Choosing & { o
                 key={voice.id}
                 data-chosen={voice.id === chosen || undefined}
                 className={cn(
-                  "flex min-h-11 items-stretch rounded-md transition-colors hover:bg-state-hover data-[chosen]:bg-state-active",
+                  "group/row flex min-h-11 items-stretch rounded-md transition-colors hover:bg-state-hover data-[chosen]:bg-state-active",
                   // Thousands of rows cost nothing until they are in view.
                   "[contain-intrinsic-size:auto_2.75rem] [content-visibility:auto]",
                 )}
@@ -336,7 +338,7 @@ function ChoiceList({ label, choices, chosen, onChoose, onStar }: Choosing & { o
                   aria-pressed={voice.id === chosen}
                   title={voice.description ?? undefined}
                   onClick={() => { if (voice.id !== chosen) onChoose(voice.id) }}
-                  className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md px-3 text-left text-sm", ROW_FOCUS)}
+                  className={cn("flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md pl-3 text-left text-sm", onStar ? "pr-1" : "pr-3", ROW_FOCUS)}
                 >
                   <span className="flex min-w-0 flex-1 items-baseline gap-2">
                     <span className="shrink-0">{voice.name || voice.id}</span>
@@ -344,16 +346,26 @@ function ChoiceList({ label, choices, chosen, onChoose, onStar }: Choosing & { o
                   </span>
                   {voice.id === chosen && <Icon name="Check" className="size-4 shrink-0" />}
                 </button>
+                {samples && (
+                  <button
+                    type="button"
+                    aria-label={`${heard?.id === voice.id ? "Stop" : "Hear"} ${voice.name || voice.id}`}
+                    onClick={() => hear(voice.id)}
+                    className={cn(ROW_BUTTON, "opacity-0 group-hover/row:opacity-35 [@media(hover:none)]:opacity-35", heard?.id === voice.id && (heard.playing ? "!opacity-100" : "animate-pulse !opacity-100"))}
+                  >
+                    <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                      <path fill={heard?.id === voice.id ? "currentColor" : "none"} d="M11 5 6.5 9H3v6h3.5l4.5 4z" />
+                      <path d="M15 9.2a4 4 0 0 1 0 5.6M18 6.5a8 8 0 0 1 0 11" />
+                    </svg>
+                  </button>
+                )}
                 {onStar && (
                   <button
                     type="button"
                     aria-label={`Star ${voice.name || voice.id}`}
                     aria-pressed={!!voice.starred}
                     onClick={() => onStar(voice.id, !voice.starred)}
-                    className={cn(
-                      "flex w-10 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-35 transition-opacity",
-                      "hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100", ROW_FOCUS,
-                    )}
+                    className={cn(ROW_BUTTON, "opacity-35 aria-pressed:opacity-100")}
                   >
                     <svg viewBox="0 0 24 24" className="size-4" fill={voice.starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" aria-hidden><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" /></svg>
                   </button>
@@ -373,6 +385,30 @@ function ChoiceList({ label, choices, chosen, onChoose, onStar }: Choosing & { o
 }
 
 const ROW_FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+
+/** A small button at the end of a row. */
+const ROW_BUTTON = cn("flex w-8 shrink-0 cursor-pointer items-center justify-center rounded-md transition-opacity hover:!opacity-100 focus-visible:!opacity-100", ROW_FOCUS)
+
+/** Plays samples of a provider's voices, one at a time. `heard` is the one on now: it is loading until it is `playing`. */
+function useSample(provider: string | undefined) {
+  const [heard, setHeard] = useState<{ id: string; playing: boolean } | null>(null)
+  const on = useRef<AbortController | null>(null)
+  useEffect(() => () => on.current?.abort(), [])
+  const hear = (id: string) => {
+    on.current?.abort()
+    if (!provider || heard?.id === id) return setHeard(null)
+    const { signal } = on.current = new AbortController()
+    setHeard({ id, playing: false })
+    const file = fetch(`${MOUTHPIECE}/sample?${new URLSearchParams({ provider, voice: id })}`, { signal }).then(async (response) => {
+      if (!response.ok) throw new Error((await response.json()).error)
+      return response.arrayBuffer()
+    })
+    playSample(file, signal, () => setHeard({ id, playing: true }))
+      .catch((error: Error) => { if (!signal.aborted) toast.error(error.message) })
+      .finally(() => { if (!signal.aborted) setHeard(null) })
+  }
+  return { heard, hear }
+}
 
 /** A list longer than this can be searched. */
 const LONG = 12
@@ -671,7 +707,7 @@ function Lips() {
 }
 
 type Provider = { id: string; name: string; pluginId?: string }
-type Status = { available: boolean; problem: string | null; provider: Provider; providers: Provider[]; voices: (Voice & { starred: boolean })[]; voice: string | null }
+type Status = { available: boolean; problem: string | null; provider: Provider; providers: Provider[]; voices: (Voice & { starred: boolean })[]; voice: string | null; samples?: boolean }
 
 /** In Mouthpiece's settings, below the ones BB draws. */
 function MouthpieceSettings() {
@@ -679,7 +715,7 @@ function MouthpieceSettings() {
     <div className="flex flex-col gap-6 rounded-lg border border-border p-4">
       <IndicatorSettings />
       <VoiceSettings />
-      <Row label="Volume" description="How loud Mouthpiece is on this device. Every voice plays at the same loudness."><VolumeSlider className="w-52" /></Row>
+      <Row label="Volume"><VolumeSlider className="w-52" /></Row>
     </div>
   )
 }
@@ -714,8 +750,8 @@ function IndicatorSettings() {
   }
   return (
     <div>
-      <Row label="Talk indicator" description={<>What moves over the message box while you talk, or in the sidebar while you look elsewhere. <AskAgent message="Make a talk indicator for the Mouthpiece plugin that looks like ">Have an agent make one</AskAgent></>}>
-        <Picker label="Talk indicator" choices={all} chosen={current.id} onChoose={choose} />
+      <Row label="Visual indicator" description={<>Shows above the composer or on the sidebar when away from the thread. <AskAgent message="Make a talk indicator for the Mouthpiece plugin that looks like ">Make your own</AskAgent></>}>
+        <Picker label="Visual indicator" choices={all} chosen={current.id} onChoose={choose} />
       </Row>
       {/* On the top edge of a message box, as it is while talking. */}
       <div className="mt-3" aria-hidden>
@@ -790,13 +826,13 @@ function VoiceSettings() {
   const settings = elsewhere && <a href={elsewhere} className={LINK}>{note ? "Open settings" : `${status.provider.name} settings`}</a>
   return (
     <>
-      <Row label="Voice provider" description={<>Where the voices come from. <AskAgent message="Add a voice provider to the Mouthpiece plugin for ">Have an agent add one</AskAgent></>}>
-        <Picker label="Voice provider" choices={status.providers} chosen={status.provider.id} onChoose={chooseProvider} />
+      <Row label="Provider" description={<>The voice model used. The GPT-Live option uses Codex (through the official app-server) and uses sub usage. <AskAgent message="Add a voice provider to the Mouthpiece plugin for ">Add your own provider</AskAgent></>}>
+        <Picker label="Provider" choices={status.providers} chosen={status.provider.id} onChoose={chooseProvider} />
       </Row>
       {status.provider.id === "gemini-live" && <GeminiSettings onKey={reload} />}
       {note ? <p className="text-sm text-muted-foreground">{note.replace(" in Mouthpiece's settings", "")} {settings}</p> : (
-        <Row label="Voice" description={<>The voice you hear, from the next time you start talking. {settings}</>}>
-          <VoicePicker key={status.provider.id} choices={status.voices} chosen={status.voice} onChoose={choose} onStar={star} />
+        <Row label="Voice" description={settings}>
+          <VoicePicker key={status.provider.id} choices={status.voices} chosen={status.voice} onChoose={choose} onStar={star} samples={status.samples ? status.provider.id : undefined} />
         </Row>
       )}
     </>
@@ -804,7 +840,7 @@ function VoiceSettings() {
 }
 
 /** The voice's name, which opens the list of them all. */
-function VoicePicker({ choices, chosen, onChoose, onStar }: Omit<Choosing, "label"> & { onStar: Star }) {
+function VoicePicker({ choices, chosen, onChoose, onStar, samples }: Omit<Choosing, "label"> & { onStar: Star; samples?: string }) {
   const [open, setOpen] = useState(false)
   const current = choices.find(({ id }) => id === chosen)
   return (
@@ -812,7 +848,7 @@ function VoicePicker({ choices, chosen, onChoose, onStar }: Omit<Choosing, "labe
       <Popover.Trigger aria-label={`Voice: ${current?.name ?? "none"}`} className={PICKER}><Picked choice={current} /></Popover.Trigger>
       {/* Not in a portal, as in Picker. */}
       <Popover.Content align="end" sideOffset={4} collisionPadding={8} className="z-50 w-96 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-lg outline-none">
-        <ChoiceList label="Voice" choices={choices} chosen={chosen} onChoose={(id) => { onChoose(id); setOpen(false) }} onStar={onStar} />
+        <ChoiceList label="Voice" choices={choices} chosen={chosen} onChoose={(id) => { onChoose(id); setOpen(false) }} onStar={onStar} samples={samples} />
       </Popover.Content>
     </Popover.Root>
   )
@@ -832,7 +868,7 @@ function GeminiSettings({ onKey }: { onKey: () => void }) {
   const button = "h-7 cursor-pointer rounded-md border border-border px-2.5 text-xs font-medium hover:bg-state-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-50"
   return (
     <>
-      <Row label="Gemini API key" description={<>Make one in <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noreferrer" className={LINK}>Google AI Studio</a>. Google may charge for the time you talk.{failed && " Couldn't save that. Try again."}</>}>
+      <Row label="Gemini API key" description={<>Make one in <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noreferrer" className={LINK}>Google AI Studio</a>. Google will charge for usage.{failed && " Couldn't save that. Try again."}</>}>
         {saved.hasKey ? (
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Icon name="Check" className="size-3.5" />Saved</span>
@@ -853,7 +889,7 @@ function GeminiSettings({ onKey }: { onKey: () => void }) {
           </form>
         )}
       </Row>
-      <Row label="Thinking level" description="How long Gemini thinks before it speaks. Your agent does the real thinking, so Minimal is usually enough.">
+      <Row label="Thinking level" description="How long the speech model thinks, the underlying agent does the real thinking so minimal is usually enough.">
         <Picker label="Thinking level" choices={THINKING} chosen={saved.thinking} onChoose={(thinking) => void ask({ thinking })} />
       </Row>
     </>
@@ -862,12 +898,12 @@ function GeminiSettings({ onKey }: { onKey: () => void }) {
 
 const THINKING = [{ id: "minimal", name: "Minimal" }, { id: "low", name: "Low" }, { id: "medium", name: "Medium" }, { id: "high", name: "High" }]
 
-function Row({ label, description, children }: { label: string; description: ReactNode; children: ReactNode }) {
+function Row({ label, description, children }: { label: string; description?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+    <div className={cn("flex flex-wrap justify-between gap-x-4 gap-y-2", description ? "items-start" : "items-center")}>
       <div className="min-w-56 flex-1">
         <div className="text-sm text-foreground">{label}</div>
-        <div className="mt-0.5 text-xs leading-snug text-subtle-foreground/75">{description}</div>
+        {description && <div className="mt-0.5 text-xs leading-snug text-subtle-foreground/75">{description}</div>}
       </div>
       {children}
     </div>
@@ -945,7 +981,7 @@ export default definePluginApp((app) => {
 
   app.composer.experimental_registerCommand({
     id: TOGGLE,
-    title: "Start or stop talking with this agent",
+    title: "Start or stop talking with this agent (Mouthpiece plugin)",
     // Rebind or clear it in Settings → Keyboard.
     defaultShortcut: { key: "s", control: true, shift: true },
     scopes: ["thread", "new-thread"],

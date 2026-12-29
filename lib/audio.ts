@@ -80,6 +80,28 @@ export function playVolume() {
   setTimeout(() => void ctx.close(), START(output(ctx)) * 1_000 + 100)
 }
 
+/** Plays a sample of a voice, about as loud as the voice is in a talk. Resolves once it is over, or `signal` stops it. */
+export async function playSample(file: Promise<ArrayBuffer>, signal: AbortSignal, onStart: () => void) {
+  // Before the file is there, since a browser allows sound only right after a click.
+  const ctx = new AudioContext({ sampleRate: RATE })
+  try {
+    const sound = await ctx.decodeAudioData(await file)
+    if (signal.aborted) return
+    const speech = sound.getChannelData(0).filter((sample) => Math.abs(sample) > 0.01)
+    const loudness = Math.sqrt(speech.reduce((sum, sample) => sum + sample ** 2, 0) / Math.max(1, speech.length))
+    const source = new AudioBufferSourceNode(ctx, { buffer: sound })
+    source.connect(new GainNode(ctx, { gain: Math.min(4, SPEECH / Math.max(loudness, 0.01)) })).connect(output(ctx))
+    await new Promise<void>((resolve) => {
+      source.onended = signal.onabort = () => resolve()
+      source.start()
+      onStart()
+    })
+  } finally { void ctx.close() }
+}
+
+/** How loud speech is in a talk, near enough: level.ts measures it better. */
+const SPEECH = 0.075
+
 /** Two soft notes: rising once the voice hears you, falling when it stops. */
 const chime = (first: number, second: number): PlaySound => (out) => {
   const ctx = out.context

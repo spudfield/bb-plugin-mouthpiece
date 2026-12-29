@@ -29,7 +29,7 @@ export const bars = painted("bars", "Bars", 56, () => {
 })
 
 /** The last seconds of sound as a mountain range along the whole box, the newest in front. */
-export const ridges = painted("ridges", "Ridges", 72, () => {
+export const ridges = painted("ridges", "Unknown Pleasures", 72, () => {
   const ROWS = 13, rows: { heights: number[]; of: number }[] = []
   let since = 1, seed = 0
   return ({ g, width, height, passed, turn, level, colors, ...frame }) => {

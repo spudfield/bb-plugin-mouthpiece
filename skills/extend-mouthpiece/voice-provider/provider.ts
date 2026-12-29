@@ -35,6 +35,8 @@ export interface VoiceProvider {
    * `locale` is the user's, such as "en-US", when it is known: the voice used when none is chosen should speak that language.
    */
   status(locale?: string): Promise<{ voices: Voice[]; voice: string | null }>
+  /** A few seconds of one of its voices, as a sound file that browsers play, such as MP3 or WAV. With this, the user can hear each voice before picking it. */
+  sample?(voice: string): Promise<Uint8Array>
   /** Starts a session. It reports `live` once it hears the user, or `ended` if it never does. */
   open(options: SessionOptions): VoiceSession
 }
