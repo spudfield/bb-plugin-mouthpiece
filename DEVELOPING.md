@@ -39,7 +39,7 @@ The code and the protocol call a talk a call. It has three parts:
 
 - `codex app-server` starts when first needed and stops after ten minutes without use.
 - Each talk's voice session has a Codex thread behind it. That thread must do no work, so Mouthpiece interrupts its turns.
-- The live model answers small things, such as a sum or a thank you, by itself and hands off the rest to the agent. The agent hears of them with the user's next message.
+- The live model answers small things, such as a sum or a thank you, by itself and hands off the rest to the agent. The agent gets them at the start of the user's next message, or as the talk ends, with a note of what the voice answered. A mere "mm-hmm" is no answer: the user's words go on to the agent.
 - The model is told that it and the agent are one. When it was told to speak for someone else, it reacted in its own words and then said the agent's line in full, so much was said twice.
 - Now and then it answers something and hands it off too, so the user hears two answers.
 

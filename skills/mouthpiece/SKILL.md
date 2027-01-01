@@ -19,7 +19,7 @@ While the user talks, their words reach you as ordinary messages, each with a no
 - Speaking interrupts the voice.
 - In a new thread, the first thing the user says starts the thread. Sending a typed message there instead starts the thread and stops talking.
 - Talking goes on while the user looks at another page. The bottom of the sidebar then shows the thread's title, which leads back to it, the talk indicator, and buttons to mute and stop. On a phone, or with the sidebar closed, a small bar at the top of the page does.
-- The voice answers small things, such as a sum or a thank you, by itself. They don't show in the thread, and you hear of them with the user's next message.
+- The voice answers small things, such as a sum or a thank you, by itself. What the user said then shows at the start of their next message, or as a message of its own when they stop talking. What the voice answered doesn't show in the thread, but you are told of it.
 - The voice doesn't read out code, file paths, logs or long lists: it says in a few words what they are. It gets only the first 4,000 characters of your final message.
 - Saying just "stop" or "cancel" while you work stops your turn. So do short forms such as "cancel that" or "please stop". Any longer sentence with those words reaches you as an ordinary message.
 - A thread has one talk at a time, and so do all BB windows of one browser: starting another ends the first.

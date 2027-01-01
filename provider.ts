@@ -77,7 +77,7 @@ export interface VoiceEvents {
   heard(line: string, text: string, done: boolean): void
   /** The user's whole line as the voice model took it, when that comes ahead of the transcript. It means that they are done, as `done` does. */
   took(text: string): void
-  /** The voice answered what the user just said by itself, with these words: the agent isn't given it, but is told of it with the next thing they say. */
+  /** The voice answered what the user just said by itself, with these words: the agent is given both with the next thing they say, or as the talk ends. */
   answered?(reply: string): void
   /** The user started talking, or the voice cut itself off: nothing more of what it was saying is to be played. */
   cut(): void

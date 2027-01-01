@@ -276,14 +276,17 @@ export class Call {
   /** What the user said that the agent hasn't been given is not to reach it. */
   drop() {
     this.held = []
+    this.aside = []
     this.line = null
   }
 
   /** Ends the call, with `error` when something went wrong, or because it was quiet for long. */
   async end(error?: string, reason?: "quiet") {
     if (this.phase === "ended") return
-    // What the user said last still reaches the agent.
+    // What the user said last still reaches the agent, also what only the voice answered. That is no answer to a question, though.
+    const last = this.waiting()
     this.give()
+    if (!last && this.aside.length && !this.asking) this.giving = Promise.all([this.giving, this.send("")])
     this.setPhase("ended", error, reason)
     if (this.clock) clearInterval(this.clock)
     if (this.quietTimer) clearTimeout(this.quietTimer)
@@ -379,26 +382,30 @@ export class Call {
   private took(request: string) {
     this.doneAt = Date.now()
     this.lines.userDone()
-    const line = [...this.recent.values()].reverse().find((line) => fresh(line) && shares(line.text, request))
-      ?? (this.line && fresh(this.line) && !words(this.line.text).length ? this.line : null)
-    if (line) {
+    const give = (line: Line) => {
       line.took = request
       this.held.push(before(line.text, request) + request)
+    }
+    const line = [...this.recent.values()].reverse().find((line) => fresh(line) && shares(line.text, request))
+    if (line) {
+      give(line)
     } else if (this.held.length && shares(this.held.at(-1)!, request)) {
       // The transcript was whole first, and already waits here.
     } else if (this.aside.length && shares(this.aside.at(-1)!.said, request)) {
       // It spoke first, and handed it off after all.
       this.aside.pop()
       this.held.push(request)
+    } else if (this.line && fresh(this.line) && !words(this.line.text).length) {
+      give(this.line)
     } else return
     this.handedOff = true
     this.tellHeard()
     this.awaitQuiet()
   }
 
-  /** The voice answered by itself what the user said before. */
+  /** The voice answered by itself what the user said before. While the agent waits for the user's answer, that is still for the agent. */
   private answered(reply: string) {
-    if (this.handedOff || !this.held.length) return
+    if (this.asking || this.handedOff || !this.held.length || isListening(reply)) return
     this.aside.push({ said: this.held.splice(0).join(" "), reply })
     this.tellHeard()
   }
@@ -448,7 +455,9 @@ export class Call {
     this.giving = Promise.all([this.giving, this.send(text)])
   }
 
-  // The agent gets what the user said, as they said it, the way a typed message would read.
+  // The agent gets what the user said, as they said it, the way a typed message would read. What the voice answered by
+  // itself comes first, so that the conversation shows all they said. An answer to the agent's question comes alone: a
+  // client may match it with the choices.
   private async send(text: string) {
     if (isStop(text)) {
       this.lines.clear()
@@ -461,8 +470,9 @@ export class Call {
     this.owed = true
     this.lines.moveOn()
     this.lines.unsettle()
+    const aside = this.asking ? [] : this.aside.splice(0)
     try {
-      await this.o.agent.send(text, steer, spokenNote(this.told, this.aside.splice(0), this.o.instructions))
+      await this.o.agent.send([...aside.map(({ said }) => said), text].filter(Boolean).join("\n"), steer, spokenNote(this.told, aside, this.o.instructions))
       this.told = true
     } catch (error) {
       if (this.phase === "ended") return this.o.log(`The user's last words didn't reach the agent: ${problem(error)}`)
@@ -541,4 +551,9 @@ function shares(text: string, request: string) {
 /** "Stop", "cancel that", "stop the agent": the user wants the agent's work stopped. */
 function isStop(text: string) {
   return /^(please )?(stop|cancel)( (it|that|this|now|the agent|working))?( please)?$/.test(words(text).join(" "))
+}
+
+/** "Mm-hmm", "okay, go on": the voice only shows that it listens, often while the user pauses, and has answered nothing. */
+function isListening(reply: string) {
+  return /^((m+|h+m+|m+h+m+|uh huh|ok|okay|right|i see|got it|gotcha|go on|go ahead|i m listening)( |$))+$/.test(words(reply).join(" "))
 }

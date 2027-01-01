@@ -5,10 +5,10 @@ const LATER = "Spoken through Mouthpiece."
 
 /**
  * What the agent is told with the user's words, which the user doesn't see: all of it with a talk's first message, and
- * that they were spoken with each one after. Either also has what the voice answered by itself since the last. What they type meanwhile comes without it.
+ * that they were spoken with each one after. Either also says which of those words the voice answered by itself. What they type meanwhile comes without it.
  */
 export function spokenNote(told: boolean, aside: Aside[], instructions: string) {
   const wishes = instructions && ` The user wrote this about how you talk: ${JSON.stringify(instructions)}. Follow what it says about when to speak up and how much to say. The voice sees to the rest.`
-  const since = aside.map(({ said, reply }) => ` Before this they said ${JSON.stringify(said)}, and your voice answered ${JSON.stringify(reply)}`).join(".")
+  const since = aside.map(({ said, reply }) => ` To ${JSON.stringify(said)}, your voice has already said ${JSON.stringify(reply)}: don't say that again.`).join("")
   return `<talk>${told ? LATER : FIRST + wishes}${since}</talk>`
 }

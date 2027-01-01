@@ -1,6 +1,6 @@
 {
   "name": "bb-plugin-mouthpiece",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Extensible voice mode for bb with a speech-to-speech model on top of any thread. Uses the GPT-Live model through codex (sub usage), Gemini Live with an API key, or add your own provider.",
   "license": "MIT",
   "author": "Else.am",
