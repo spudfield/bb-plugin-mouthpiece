@@ -14,7 +14,7 @@ const STUCK_MS = 8_000
 // How much of what the agent did lately the voice is told with a line.
 const BACKGROUND = 5
 
-type Line = { how: "say" | "shorten" | "brief"; text: string; again: boolean }
+type Line = { how: "say" | "shorten" | "brief"; text: string; asks: boolean; again: boolean }
 
 export class Lines {
   private readonly session: () => VoiceSession | null
@@ -32,8 +32,13 @@ export class Lines {
     this.session = session
   }
 
-  add(how: Line["how"], text: string) {
-    this.waiting.push({ how, text, again: false })
+  add(how: Line["how"], text: string, asks = false) {
+    this.waiting.push({ how, text, asks, again: false })
+  }
+
+  /** The agent has the user's next words: what it said before them is old news. Its questions still wait for them. */
+  moveOn() {
+    this.waiting = this.waiting.filter((line) => line.asks)
   }
 
   /** Something the voice should know when it says the next line. */

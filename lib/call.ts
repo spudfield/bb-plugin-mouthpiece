@@ -305,7 +305,8 @@ export class Call {
         try {
           const frame = this.frame()
           this.session?.hear(this.toVoice?.push(frame) ?? frame)
-          if (this.phase === "live") this.lines.next(this.talking())
+          // Nor while their words are still on the way to the agent, which makes what it said before old news.
+          if (this.phase === "live") this.lines.next(this.talking() || this.waiting() !== "")
         } catch (error) {
           // Another plugin's provider, and broken.
           this.o.log(`The voice failed: ${problem(error)}`)
@@ -436,6 +437,7 @@ export class Call {
     const steer = this.working
     this.working = true
     this.owed = true
+    this.lines.moveOn()
     this.lines.unsettle()
     try {
       await this.o.agent.send(text, steer)
@@ -448,10 +450,10 @@ export class Call {
     }
   }
 
-  /** A line of the agent's for the voice to say: its answer to the user, or, `whole` however long, its question. */
-  private say(text: string, whole = false) {
+  /** A line of the agent's for the voice to say: its answer to the user, or a question, which is said whole. */
+  private say(text: string, asks = false) {
     this.owed = false
-    this.lines.add(!whole && words(text).length > LONG_WORDS ? "shorten" : "say", text)
+    this.lines.add(!asks && words(text).length > LONG_WORDS ? "shorten" : "say", text, asks)
   }
 
   /** The agent's turn is over: its last word, if it has one, and the voice stops waiting. */

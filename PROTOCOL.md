@@ -108,7 +108,7 @@ Only with a `client` agent. `event` and `text` say what the agent did:
 | `failed` | Its turn failed, or a `request` could not reach it | Why |
 | `stopped` | Its turn was stopped | |
 
-The client may send these whether or not a `request` is waiting. So an agent that finishes earlier work during a call can tell the user.
+The client may send these whether or not a `request` is waiting. So an agent that finishes earlier work during a call can tell the user. What the voice hasn't begun to say when the user's next words go to the agent is dropped, except an `asks`.
 
 A client agent must report when it starts and ends work, because that decides when a quiet call ends (see `reason` below). Every turn ends with a `reply`, `failed` or `stopped`.
 

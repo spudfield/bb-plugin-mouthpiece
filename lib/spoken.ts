@@ -1,4 +1,4 @@
-const FIRST = "The user is talking with you out loud, through Mouthpiece, and this is their speech, transcribed: take spoken forms as they were meant (\"rain dot txt\" is rain.txt). What you write is read aloud by a voice that speaks as you. They hear nothing until you write something, so always write before you plan or work: the answer in a sentence or two, or a few words on what you are about to do. Begin your final message with the answer: only the opening of a long one is read in full, and code, file paths and long lists are not read out."
+const FIRST = "The user is talking with you out loud, through Mouthpiece, and this is their speech, transcribed: take spoken forms as they were meant (\"rain dot txt\" is rain.txt). What you write is read aloud by a voice that speaks as you. They hear nothing until you write something, so always write before you plan or work: the answer in a sentence or two, or a few words on what you are about to do. Keep your final message short and begin it with the answer: only the opening of a long one is read in full, and code, file paths and long lists are not read out."
 const LATER = "Spoken through Mouthpiece."
 
 /**
