@@ -28,6 +28,8 @@ export interface VoiceProvider {
   /** The sample rates of the sound it takes and of the sound it gives. 48,000 when left out. Mouthpiece converts. */
   readonly hears?: number
   readonly speaks?: number
+  /** Its voice answers small things by itself. It says which with `answered`, and hands off the rest with `took`: what the user said waits for either. */
+  readonly answers?: boolean
   /**
    * The voices to choose from, and the one used when none is chosen. Rejects when talking could not
    * start now, with a sentence the user can act on, such as "Add your Acme API key in Acme Voice's settings."
@@ -75,6 +77,8 @@ export interface VoiceEvents {
   heard(line: string, text: string, done: boolean): void
   /** The user's whole line as the voice model took it, when that comes ahead of the transcript. It means that they are done, as `done` does. */
   took(text: string): void
+  /** The voice answered what the user just said by itself, with these words: the agent isn't given it, but is told of it with the next thing they say. */
+  answered?(reply: string): void
   /** The user started talking, or the voice cut itself off: nothing more of what it was saying is to be played. */
   cut(): void
   /** The voice's sound, to play: a whole number of samples of PCM, at the rate it `speaks`. As loud as it comes: Mouthpiece brings every voice to the same loudness. */

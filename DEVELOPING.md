@@ -39,13 +39,15 @@ The code and the protocol call a talk a call. It has three parts:
 
 - `codex app-server` starts when first needed and stops after ten minutes without use.
 - Each talk's voice session has a Codex thread behind it. That thread must do no work, so Mouthpiece interrupts its turns.
-- The live model is built to hold a conversation, but the agent must be the one answering. The model is told to read the agent's lines aloud, and otherwise to say only a few words so the user knows they were heard.
-- It mostly does that. Anything extra it says is still heard, and the agent's answer follows.
+- The live model answers small things by itself, such as a sum or a thank you, and hands off the rest to the agent. The agent is told what it answered with the user's next words.
+- The model is told that it and the agent are one and the same. Told that it only speaks for someone else, it reacts in its own words and then says the agent's line in full, so the user hears most things twice.
+- Now and then it answers and hands off the same words, and the agent's answer follows its own.
 
 ### Gemini's voice
 
 - It is Gemini Live 1, not Gemini Live Duplex 1: that one takes no text during a talk, so it can't be given the agent's lines.
 - Each line needs its label, such as "(Say this line now)". Without one, Gemini answers the line instead of saying it.
+- It hands off what the user says by calling a function, and the agent's first line is the function's result. While a call waits for its result, Gemini makes no other.
 - Its settings are in Mouthpiece's own section, not in `bb.settings`: BB would show them whichever provider is picked.
 
 ## Try it with recorded speech

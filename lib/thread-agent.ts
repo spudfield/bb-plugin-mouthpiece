@@ -2,7 +2,6 @@
 // messages; what the agent does is read from the thread's events.
 import type { BbPluginApi } from "@get-bb/plugin-sdk"
 import type { Agent, AgentEvent, CallEvent } from "./call.ts"
-import { spokenNote } from "./spoken.ts"
 import type { Turn } from "../provider.ts"
 
 export type SpawnChoice = Omit<Parameters<BbPluginApi["sdk"]["threads"]["spawn"]>[0], "input" | "prompt">
@@ -34,8 +33,6 @@ export class ThreadAgent implements Agent {
   /** The call asked the thread to stop: the turn's end that follows is that, not a reply. */
   private stopping = false
   private closed = false
-  /** The agent knows it is being talked with. */
-  private told = false
   /** A new thread's first request, while it starts the thread. */
   private starting: Promise<void> | null = null
   /** The last event read, the reads in turn, and the agent's latest message, held until something follows it in the same turn. */
@@ -71,16 +68,15 @@ export class ThreadAgent implements Agent {
     if (spawn && this.spawn) this.spawn = spawn
   }
 
-  async send(text: string, steer: boolean) {
+  async send(text: string, steer: boolean, note: string) {
     this.stopping = false
     if (!steer) this.hooks.show({ type: "agent", status: "working", request: text })
     try {
       // A request that comes while the first is still starting the thread goes to that thread.
       await this.starting?.catch(() => {})
-      const input: Input[] = [{ type: "text", text, mentions: [] }, { type: "text", text: spokenNote(this.told), mentions: [], visibility: "agent-only" }]
+      const input: Input[] = [{ type: "text", text, mentions: [] }, { type: "text", text: note, mentions: [], visibility: "agent-only" }]
       if (this.threadId) await this.bb.sdk.threads.send({ threadId: this.threadId, mode: "auto", input })
       else await (this.starting = this.start(input))
-      this.told = true
     } catch (error) {
       if (!steer) this.hooks.show({ type: "agent", status: "failed" })
       throw error

@@ -33,6 +33,9 @@ export class Lines {
   }
 
   add(how: Line["how"], text: string, asks = false) {
+    // How the work was going before this is old news.
+    for (const { how, text } of this.waiting) if (how === "brief") this.know(text)
+    this.waiting = this.waiting.filter((line) => line.how !== "brief")
     this.waiting.push({ how, text, asks, again: false })
   }
 
@@ -103,9 +106,9 @@ export class Lines {
     }
   }
 
-  /** The line is given once more, and only once. */
+  /** The line is given once more, and only once. Not how the work is going: by then it is old, or the user wants no updates. */
   private takeBack() {
-    if (this.given && !this.given.line.again) this.waiting.unshift({ ...this.given.line, again: true })
+    if (this.given && !this.given.line.again && this.given.line.how !== "brief") this.waiting.unshift({ ...this.given.line, again: true })
     this.given = null
   }
 }

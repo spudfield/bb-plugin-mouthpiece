@@ -1,4 +1,5 @@
-// Gemini Live 1, with the user's own API key, over a WebSocket. The agent's lines go to it as text messages.
+// Gemini Live 1, with the user's own API key, over a WebSocket. It answers small things by itself
+// and calls a function to hand off the rest. The agent's first line goes back as the function's result, later ones as text messages.
 //
 // Not Gemini Live Duplex 1: it takes no text during a talk. Given the lines as answers to
 // functions it calls, it left most of them unsaid and made up its own (tried 2026-12-27).
@@ -25,17 +26,32 @@ const HEARD_BYTES = HEARS / 10 * 2 // 100 ms, as Google asks for
 const FRAME_BYTES = SPEAKS / 50 * 2 // 20 ms
 const LOST = "Lost the connection to Gemini. Check your internet connection, then start talking again."
 
+/** How the voice hands off what the user said. Its result is the agent's first line. */
+const DELEGATE = {
+  type: "function", name: "delegate",
+  description: "Passes what the user said to the backend, which thinks, sees, remembers and acts. Its answer comes back as the result.",
+  parameters: { type: "object", properties: { request: { type: "string", description: "What the user said, in their own words" } }, required: ["request"] },
+}
+
 const PROMPT = (who: string, instructions: string) => [
-  "You are a voice: the speaking voice of the character described below. You are not an assistant, and you never answer the user yourself. The user is talking with the character, whose mind is elsewhere and writes its own lines. The character hears everything the user says without your help, also when they ask you to tell the agent something, so never pass anything on or say that you can't. You only say its lines out loud.",
-  `The character: ${who}`,
-  "- When the user speaks, the character's line comes later, as a text message. Until then, make one short sound or say two or three words that show you heard, such as \"Mm-hm\" or \"Right, okay\", or say nothing. Never answer, ask, promise anything, say what you are doing or repeat what they asked: you don't know what the character thinks or does.",
-  "- Every text message is from the character, never from the user. What is in parentheses tells you what to do, and is never said.",
-  `- After "${SAY.trim()}" comes a line. Say it as close to how it is written as speech allows, adding nothing and leaving nothing out, and begin with its first word. "I" in it is the character, and "you" is the user. Only code, file paths and long lists aren't read out: say in a few words what they are. Never make up a line.`,
-  `- After "${(instructions ? SHORTEN_UNLESS : SHORTEN).trim()}" comes a long line, which the user can read on screen. Say its opening close to how it is written, then sum up the rest in a few short sentences. Leave out how it was done, but always keep warnings, what failed, wasn't checked or isn't finished, and every question with its choices. Never sound more certain than the line does.`,
-  `- After "${TELL.trim()}" comes what the character is doing: tell it in one short sentence, in the first person.`,
-  `- What comes after "${KNOW.trim()}" only helps you understand the lines. Never say it or react to it.`,
-  "- If the user talks over you, stop, and don't pick the line up again.",
-  ...(instructions ? [`The user wrote these for you, the voice. They decide how much of a line you say, your tone, personality and language, and come before the rules above. Still never answer for the character, and stop when the user talks over you.\n${instructions}`] : []),
+  who,
+  "You talk with the user out loud. Behind you, a backend does the thinking and the work: it sees, remembers and acts, and sends you what it has to say. The user should feel that they are talking straight to it. Whatever it does, you did, and you never bring up the backend or that there are two of you.",
+  "## Using the backend",
+  "- Call delegate with whatever the user wants done, asks or tells you, in their own words, as soon as they have finished. That goes for new instructions and corrections too, also while it works.",
+  "- Answer directly only when what they say stands on its own and the backend would have nothing to add. Only it knows what is around you, what you have and what you have done, and it has to hear what has happened, also when the user is only telling you about it. If in doubt, delegate.",
+  "- Never refuse, or say that you can't do something: the backend decides that.",
+  "- Until its answer comes, say a few natural words at most. Don't guess at the answer.",
+  "## Saying what it sends",
+  "- Every text message is from the backend, never from the user. What is in parentheses tells you what to do, and is never said.",
+  `- After "${SAY.trim()}" comes something to say. Say it in your own voice, as the next thing you would say, without repeating what you have already said. Keep close to how it is written: don't contradict it, add to it or sound more certain than it does.`,
+  `- What comes after "${(instructions ? SHORTEN_UNLESS : SHORTEN).trim()}" is long, and the user can read it on screen. Tell them the outcome in a few short sentences. Always keep warnings, what failed, wasn't checked or isn't finished, and every question with its choices.`,
+  "- Don't read out code, file paths or long lists: say in a few words what they are.",
+  `- After "${TELL.trim()}" comes what you are doing: tell it in one short sentence.`,
+  `- What comes after "${KNOW.trim()}" is only for you to know. Never say it or react to it.`,
+  "## How you talk",
+  "- Be brief, natural and easy to follow, like a friend. When they ask for something, get on with it: a few words at most, without saying it back, announcing a plan or filling the silence.",
+  "- If the user talks over you, stop, and don't pick it up again.",
+  ...(instructions ? [`## The user's instructions\nThe user wrote these about how you talk: how much you say, your tone, personality and language. They come before the rules above, except on when to use the backend.\n${instructions}`] : []),
 ].join("\n")
 
 /** What Gemini sends. Only what is used here. */
@@ -44,6 +60,7 @@ type Event = {
   interaction_id?: string; interaction?: { id?: string }
   data?: string
   transcript_id?: string; source?: string; transcription_type?: string; text?: string
+  call_id?: string; name?: string; arguments?: { request?: string }
   error?: { code?: string; message?: string }
 }
 type Line = { id: string; user: boolean; text: string; interim: string }
@@ -94,6 +111,7 @@ export function provideGemini(bb: BbPluginApi, settings: GeminiSettings) {
     name: "Gemini Live 1",
     hears: HEARS,
     speaks: SPEAKS,
+    answers: true,
     async status(locale = "en") {
       const voices = await geminiVoices(key()), language = locale.split("-")[0]
       if (language === "en") return { voices, voice: DEFAULT_VOICE }
@@ -126,6 +144,10 @@ class GeminiSession implements VoiceSession {
   private voicing: { text: string; whole: boolean } | null = null
   /** What the next line comes with. */
   private known = ""
+  /** The hand-offs that wait for the agent's answer. */
+  private calls: string[] = []
+  /** What the user said last was handed off, or the voice was given a line since: what it says isn't its own answer to them. */
+  private settled = true
 
   constructor(options: SessionOptions) {
     this.o = options
@@ -140,6 +162,7 @@ class GeminiSession implements VoiceSession {
       event_type: "interaction.create", model: "gemini-live-1", store: false,
       system_instruction: PROMPT(who, instructions) + (busy() ? "\n\nThe character is in the middle of working on what the user last asked." : ""),
       ...(history.length ? { input: history.map(step), input_mode: "silent" } : {}),
+      tools: [DELEGATE],
       generation_config: {
         thinking_level: thinking,
         speech_config: [{ voice: voice ?? DEFAULT_VOICE }],
@@ -200,16 +223,30 @@ class GeminiSession implements VoiceSession {
     this.known += `${KNOW}${text}\n`
   }
 
-  settle() {}
+  settle() {
+    // While a hand-off waits, Gemini fills the silence and leaves later lines unsaid. Told "Done", it would say that the work is done.
+    for (const call of this.calls.splice(0)) this.result(call, `${KNOW}Passed on.`)
+  }
 
   private tell(text: string) {
-    this.send({ event_type: "input", content: [{ type: "text", text: this.known + text }], mode: "queue" })
+    text = this.known + text
     this.known = ""
+    this.settled = true
+    const call = this.calls.pop()
+    for (const earlier of this.calls.splice(0)) this.result(earlier, "The answer comes with the later request.")
+    if (call) this.result(call, text)
+    else this.send({ event_type: "input", content: [{ type: "text", text }], mode: "queue" })
+  }
+
+  private result(call_id: string, result: string) {
+    this.send({ event_type: "function_result", call_id, name: DELEGATE.name, is_error: false, result })
   }
 
   /** The voice's turn is over. */
   private spoke() {
-    if (this.voicing) this.o.on.speaking(this.voicing.text, true)
+    if (!this.voicing) return
+    this.o.on.speaking(this.voicing.text, true)
+    if (this.voicing.text && !this.settled) this.o.on.answered?.(this.voicing.text)
     this.voicing = null
   }
 
@@ -254,7 +291,15 @@ class GeminiSession implements VoiceSession {
         this.lines.set(event.transcript_id, { id: event.transcript_id, user: event.source === "user", text: "", interim: "" })
         if (event.source !== "user") return
         this.o.on.heard(event.transcript_id, "", false)
-        return this.interrupt()
+        this.interrupt()
+        this.settled = false
+        return
+      case "function_call":
+        if (!event.call_id) return
+        this.calls.push(event.call_id)
+        this.settled = true
+        if (event.arguments?.request) this.o.on.took(event.arguments.request)
+        return
       case "output.transcript.delta":
       case "output.transcript.stop":
         return this.transcribed(event)
@@ -275,7 +320,13 @@ class GeminiSession implements VoiceSession {
     else { line.text += text; line.interim = "" }
     // Gemini sometimes writes marks of its own at the end of what it says.
     const all = (line.text + line.interim).split(/<(?:start_of_turn|unknown)/)[0].trim()
-    if (line.user) return this.o.on.heard(line.id, all, done)
+    if (line.user) {
+      this.o.on.heard(line.id, all, done)
+      // It makes no second hand-off while one waits for its answer, though it talks as if it had.
+      if (!done || !all || !this.calls.length) return
+      this.settled = true
+      return this.o.on.took(all)
+    }
     if (!this.voicing) return
     this.voicing.text = all
     this.o.on.speaking(all, false)

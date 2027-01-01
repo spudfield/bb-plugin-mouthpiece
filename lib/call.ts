@@ -13,6 +13,7 @@ import { Level } from "./level.ts"
 import { Lines } from "./lines.ts"
 import { between } from "./rates.ts"
 import { aboveRoom } from "./room.ts"
+import { spokenNote } from "./spoken.ts"
 import { level, loud, middleOut, problem, spoken, trim, words } from "./voice.ts"
 
 const MAX_MIC_BACKLOG = FRAME_BYTES * 10 // drop audio older than 200 ms
@@ -23,14 +24,12 @@ const MAX_TURN_CHARS = 700
 // An answer of more words than this, about 20 seconds of talk, is said shorter.
 const LONG_WORDS = 60
 const CONNECT_MS = 30_000
-// With `some` updates, a message the agent writes on its work is said only if nothing was said for this long before it. The setting in server.ts names this time.
-const UPDATE_QUIET_MS = 20_000
 // How many of the user's latest lines are kept: a line's end can come after they began the next ones.
 const RECENT_LINES = 8
 // The user's words go to the agent once they have been quiet this long, so that a pause to think doesn't
 // split what they say in two: sooner when the voice takes them to be done, later when they seem to be in the
 // middle of a sentence. Shorter, and they are cut off. Longer, and the agent feels slow. A bare "stop" waits least.
-const DONE_QUIET_MS = 2_000
+const DONE_QUIET_MS = 1_500
 const PAUSE_QUIET_MS = 4_000
 const STOP_QUIET_MS = 1_000
 // The transcript runs a second or two behind: its words are whole once nothing was added for this long.
@@ -44,6 +43,8 @@ const DONE_NOISY_MS = 2_500
 const NOISY_MS = 4_000
 // Some voices give no words until the user has finished a line, so while one has none yet, they are taken to be talking for up to this long.
 const WORDLESS_MS = 20_000
+// A voice that answers small things itself has this long, while nobody speaks, to do that or hand them off. After that the agent gets them.
+const DECIDE_MS = 3_000
 
 export type Phase = "connecting" | "live" | "ended"
 
@@ -68,6 +69,9 @@ export interface CallClient {
   close(): void
 }
 
+/** What the user said that the voice answered by itself. */
+export type Aside = { said: string; reply: string }
+
 /** The agent the voice speaks for. What it does comes back through `Call.report`. */
 export interface Agent {
   /** Who the agent is, said to it ("You are a coding agent working in …"): how the voice's prompt begins. */
@@ -76,8 +80,8 @@ export interface Agent {
   history: Turn[]
   /** Whether it is in the middle of a turn as the call starts. */
   working: boolean
-  /** Give the agent the user's words; `steer` when it is in the middle of a turn. */
-  send(text: string, steer: boolean): Promise<void>
+  /** Give the agent the user's words, with a note they don't see; `steer` when it is in the middle of a turn. */
+  send(text: string, steer: boolean, note: string): Promise<void>
   /** Stop the agent's turn. It reports `stopped` once it has. */
   stop(): Promise<void>
 }
@@ -87,17 +91,13 @@ export const AGENT_EVENTS = ["step", "note", "reply", "asks", "failed", "stopped
 export type AgentEvent = { event: typeof AGENT_EVENTS[number]; text: string }
 
 /** How much of the agent's work the user hears while it works: its messages on the way, each said in a sentence. */
-export const UPDATES = ["none", "some", "all"] as const
-export type Updates = typeof UPDATES[number]
 
 export interface CallOptions {
   provider: VoiceProvider
   /** The voice to speak with: an id from the provider's status, or null for its default. */
   voice: string | null
-  /** The user's own instructions for the voice, or "". The agent never gets them. */
+  /** The user's own instructions on how to talk, or "". The voice follows them, and the agent what they say about when to speak up. */
   instructions: string
-  /** `none`: only what answers the user. `some`: also a message after a long quiet. `all`: every message. */
-  updates: Updates
   /** A talk ends by itself after this long with nobody talking and the agent not at work. 0 for never. */
   quietMs: number
   /** It also ends after this long without a word from the user, spoken or typed, whatever the agent does. 0 for never. */
@@ -133,6 +133,11 @@ export class Call {
   /** The line the user is saying now, and their latest lines by id: one's end or hand-off can come after the next began. */
   private line: Line | null = null
   private recent = new Map<string, Line>()
+  /** Whether the voice handed off any of what waits for the agent, and what it answered by itself, for the agent to know. */
+  private handedOff = false
+  private aside: Aside[] = []
+  /** The agent knows it is being talked with. */
+  private told = false
   /** What the user said that goes to the agent once they are quiet, and the timer that watches for it. */
   private held: string[] = []
   private quietTimer: ReturnType<typeof setTimeout> | null = null
@@ -200,6 +205,7 @@ export class Call {
         },
         heard: (line, text, done) => { if (!over()) this.heard(line, text, done) },
         took: (text) => { if (!over()) this.took(text) },
+        answered: (reply) => { if (!over()) this.answered(reply) },
         cut: () => { if (!over()) this.o.client.event({ type: "flush" }) },
         audio: (pcm) => {
           if (over()) return
@@ -244,16 +250,14 @@ export class Call {
         return
       case "note": {
         // What the agent writes while it works. The first after the user spoke is its answer to them. The
-        // rest is how the work is going, which the voice knows, and says in a sentence as often as the user wants.
+        // rest is how the work is going, each said in a sentence: the agent is told how often to write, as it knows what matters.
         this.working = true
         if (!text) return
         if (this.owed) {
           this.noted = text
           return this.say(trim(text, MAX_RESULT_CHARS))
         }
-        const { updates } = this.o
-        if (updates === "all" || (updates === "some" && Date.now() - this.playedAt > UPDATE_QUIET_MS)) this.lines.add("brief", trim(text, 600))
-        else this.lines.know(trim(text, 1_000))
+        this.lines.add("brief", trim(text, 600))
         return
       }
       case "asks":
@@ -377,11 +381,26 @@ export class Call {
     this.lines.userDone()
     const line = [...this.recent.values()].reverse().find((line) => fresh(line) && shares(line.text, request))
       ?? (this.line && fresh(this.line) && !words(this.line.text).length ? this.line : null)
-    if (!line) return
-    line.took = request
-    this.held.push(before(line.text, request) + request)
+    if (line) {
+      line.took = request
+      this.held.push(before(line.text, request) + request)
+    } else if (this.held.length && shares(this.held.at(-1)!, request)) {
+      // The transcript was whole first, and already waits here.
+    } else if (this.aside.length && shares(this.aside.at(-1)!.said, request)) {
+      // It spoke first, and handed it off after all.
+      this.aside.pop()
+      this.held.push(request)
+    } else return
+    this.handedOff = true
     this.tellHeard()
     this.awaitQuiet()
+  }
+
+  /** The voice answered by itself what the user said before. */
+  private answered(reply: string) {
+    if (this.handedOff || !this.held.length) return
+    this.aside.push({ said: this.held.splice(0).join(" "), reply })
+    this.tellHeard()
   }
 
   // The voice can take the user to be done just as they go on. So whatever they said waits here until
@@ -392,10 +411,12 @@ export class Call {
       this.quietTimer = null
       const quiet = Date.now() - this.loudAt, settled = Date.now() - this.heardAt
       const stop = isStop(this.waiting())
+      const undecided = this.o.provider.answers && !this.handedOff && !stop && Date.now() - Math.max(this.doneAt, this.heardAt, this.playedAt) < DECIDE_MS
       const enough = stop ? STOP_QUIET_MS : this.doneAt > this.loudAt ? DONE_QUIET_MS : PAUSE_QUIET_MS
       const whole = !this.line || !ungiven(this.line) || settled >= (stop ? STOP_SETTLE_MS : SETTLE_MS)
       const noise = this.doneAt >= this.heardAt && Date.now() - this.doneAt >= (stop ? STOP_QUIET_MS : DONE_NOISY_MS)
-      if ((quiet >= enough && whole) || noise || settled >= (this.line && !this.line.text ? WORDLESS_MS : NOISY_MS)) this.give()
+      if (undecided) this.awaitQuiet()
+      else if ((quiet >= enough && whole) || noise || settled >= (this.line && !this.line.text ? WORDLESS_MS : NOISY_MS)) this.give()
       else this.awaitQuiet()
     }, 100)
   }
@@ -421,6 +442,7 @@ export class Call {
   private give() {
     if (this.line) this.hold(this.line)
     const text = this.held.splice(0).join(" ")
+    this.handedOff = false
     if (!text) return
     this.tellHeard()
     this.giving = Promise.all([this.giving, this.send(text)])
@@ -440,7 +462,8 @@ export class Call {
     this.lines.moveOn()
     this.lines.unsettle()
     try {
-      await this.o.agent.send(text, steer)
+      await this.o.agent.send(text, steer, spokenNote(this.told, this.aside.splice(0), this.o.instructions))
+      this.told = true
     } catch (error) {
       if (this.phase === "ended") return this.o.log(`The user's last words didn't reach the agent: ${problem(error)}`)
       const failure = `That didn't reach me: ${problem(error)}`

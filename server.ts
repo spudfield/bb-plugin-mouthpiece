@@ -4,10 +4,9 @@
 // The voice comes from a provider, Mouthpiece's own or another plugin's. See
 // lib/call.ts for the talk itself and provider.ts for what a provider is.
 import type { BbPluginApi, ExperimentalPluginWebSocket as Socket } from "@get-bb/plugin-sdk"
-import { AGENT_EVENTS, Call, UPDATES, type Agent, type AgentEvent, type CallEvent } from "./lib/call.ts"
+import { AGENT_EVENTS, Call, type Agent, type AgentEvent, type CallEvent } from "./lib/call.ts"
 import { CODEX, provideCodex } from "./lib/providers/codex.ts"
 import { GeminiSettings, provideGemini, THINKING } from "./lib/providers/gemini.ts"
-import { spokenNote } from "./lib/spoken.ts"
 import { parseSpawn, ThreadAgent } from "./lib/thread-agent.ts"
 import { problem } from "./lib/voice.ts"
 import { providers, type Offered, type Turn, type VoiceProvider } from "./provider.ts"
@@ -24,19 +23,11 @@ type Talk = { call: Call; thread: ThreadAgent | null }
 
 export default async function plugin(bb: BbPluginApi) {
   const settings = bb.settings.define({
-    updates: {
-      type: "select",
-      label: "Spoken updates",
-      description: "How many of the agent's progress messages you hear while it works. You always hear its answers and questions.",
-      options: [...UPDATES],
-      experimental_optionLabels: { none: "None", some: "Every 20s max", all: "All of them" },
-      default: "some",
-    },
     instructions: {
       type: "string",
       experimental_multiline: true,
       label: "Custom instructions",
-      description: "Tell the voice how to talk, for example \"Read long answers in full. Dry and a bit grumpy.\" This goes to the voice, not the agent.",
+      description: "How to talk with you, for example \"Read long answers in full. Never give updates while working. Dry and grumpy.\"",
       default: "",
     },
     idleMinutes: {
@@ -215,7 +206,7 @@ export default async function plugin(bb: BbPluginApi) {
   async function open(socket: Socket, start: Record<string, unknown>): Promise<Talk | null> {
     const send = (event: CallEvent) => { if (socket.readyState === 1) socket.send(JSON.stringify(event)) }
     const target = (start.agent ?? {}) as Record<string, unknown>
-    const [{ name: chosenName, provider }, { updates, instructions, idleMinutes, awayMinutes }] = await Promise.all([chosen(), settings.get()])
+    const [{ name: chosenName, provider }, { instructions, idleMinutes, awayMinutes }] = await Promise.all([chosen(), settings.get()])
     if (start.protocol !== PROTOCOL) return refuse(socket, "This app and Mouthpiece are from versions that don't work together. Update both.")
     if (!provider) return refuse(socket, off(chosenName))
     // A provider that can't start now says why here, and that is what the client is told. It can take a while,
@@ -227,15 +218,11 @@ export default async function plugin(bb: BbPluginApi) {
     if (target.kind === "client") {
       const name = typeof target.name === "string" ? target.name.trim() : ""
       const about = typeof target.about === "string" ? target.about.trim() : ""
-      let told = false
       agent = {
         who: [name ? `You are an agent called ${name}.` : "You are an agent.", about].filter(Boolean).join(" "),
         history: turns(target.history).slice(-HISTORY),
         working: target.working === true,
-        send: async (text, steer) => {
-          send({ type: "request", text, note: spokenNote(told), steer })
-          told = true
-        },
+        send: async (text, steer, note) => send({ type: "request", text, note, steer }),
         stop: async () => send({ type: "stop" }),
       }
     } else if (target.kind === "thread" || target.kind === "new-thread") {
@@ -266,7 +253,6 @@ export default async function plugin(bb: BbPluginApi) {
       instructions: instructions.trim(),
       quietMs: Math.max(0, idleMinutes) * 60_000,
       awayMs: Math.max(0, awayMinutes) * 60_000,
-      updates: UPDATES.find((each) => each === updates) ?? "some",
       agent,
       log,
       client: {

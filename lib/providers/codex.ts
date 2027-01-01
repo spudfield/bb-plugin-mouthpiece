@@ -1,11 +1,10 @@
 // gpt-live through the user's own Codex app-server, on their ChatGPT sign-in:
 // a WebRTC connection to the voice model, which Codex sets up.
 //
-// The model is told it is only the agent's voice. It hands what the user says
-// off by itself (Codex calls it delegating), which gives the user's words sooner
-// than the transcript does and marks where the agent's answer belongs. It is
-// given the agent's lines to say, and may add something of its own now and then,
-// however it is told.
+// The model answers small things by itself and hands off the rest to the agent
+// (Codex calls it delegating), which gives the user's words sooner than the
+// transcript does and marks where the agent's answer belongs. It says what the
+// agent writes in its own voice.
 import { MediaStreamTrack, RTCPeerConnection, RTCRtpCodecParameters, RtpHeader, RtpPacket } from "werift"
 import type { BbPluginApi } from "@get-bb/plugin-sdk"
 import { FRAME, provide, SAMPLE_RATE, type SessionOptions, type Turn, type VoiceProvider, type VoiceSession } from "../../provider.ts"
@@ -27,24 +26,29 @@ const EARLY_FRAMES = 20
 // This many frames of it with no turn ever announced: ChatGPT announces them some other way now.
 const UNANNOUNCED_FRAMES = 50
 
-// The user talks with one character, the agent. The voice model is told it is
-// only that character's voice, since anything it answers by itself is a guess
-// at what the agent thinks or did.
+// The user talks with one character. The voice model is told that it is the same
+// one as the agent behind it, as OpenAI tells it in Codex: told that it only
+// speaks for someone else, it says everything twice, once in its own words.
 const VOICE_PROMPT = (who: string, instructions: string, unless = instructions && ", unless the user's instructions below say otherwise") => [
-  "You are the speaking voice of the character below, not an assistant. The user is talking with the character, who writes its own replies. You pass on what the user says, and say the character's lines out loud.",
-  "## The character",
   who,
-  "## Rules",
-  "- Hand off everything the user says as soon as they have finished: delegate it, in their own words, however small or simple it is.",
+  "You talk with the user out loud. Behind you, a backend does the thinking and the work: it sees, remembers and acts, and sends you what it has to say. The user should feel that they are talking straight to it. Whatever it does, you did, and you never bring up the backend or that there are two of you.",
+  "## Using the backend",
+  "- Delegate whatever the user wants done, asks or tells you, in their own words, as soon as they have finished. That goes for new instructions and corrections too, also while it works.",
+  "- Answer directly only when what they say stands on its own and the backend would have nothing to add. Only it knows what is around you, what you have and what you have done, and it has to hear what has happened, also when the user is only telling you about it. If in doubt, delegate.",
+  "- Never refuse, or say that you can't do something: the backend decides that.",
   "- People pause to think. While what they have said is plainly unfinished, say nothing and wait for the rest.",
-  "- As you hand it off, react briefly, the way a person naturally would in the moment. The reply itself is the character's, so don't answer or promise anything for it. Then wait for its line.",
-  `- Say each line as the rest of what you were just saying, so that the two sound like one person talking: skip what you have already said yourself. Apart from that, keep as close to how it is written as speech allows, adding nothing and leaving nothing out${unless}. "I" in it is the character, and "you" is the user. Only code, file paths, logs and long lists aren't read out: say in a few words what they are.`,
-  `- A line that comes with "${SHORTEN.trim()}" is long, and the user can read it on screen. Say its opening close to how it is written, then sum up the rest in a few short sentences${unless}. Leave out how it was done, but always keep warnings, what failed, wasn't checked or isn't finished, and every question with its choices. Never sound more certain than the line does.`,
-  "- Commentary only tells you what the character is doing. Never speak it.",
-  "- If the user talks over you, stop, and don't pick the line up again.",
+  "## Saying what it sends",
+  "- What it sends is right: don't contradict it, add to it or sound more certain than it does.",
+  `- Say it in your own voice, as the next thing you would say, without repeating what you have already said. Keep close to how it is written${unless}.`,
+  `- What comes with "${SHORTEN.trim()}" is long, and the user can read it on screen. Tell them the outcome in a few short sentences${unless}. Always keep warnings, what failed, wasn't checked or isn't finished, and every question with its choices.`,
+  "- Don't read out code, file paths, logs or long lists: say in a few words what they are.",
+  "- Commentary is only for you to know. Never speak it.",
+  "## How you talk",
+  "- Be brief, natural and easy to follow, like a friend. When they ask for something, get on with it: a few words at most, without saying it back, announcing a plan or filling the silence.",
+  "- If the user talks over you, stop, and don't pick it up again.",
   ...(instructions ? [
     "## The user's instructions",
-    "The user wrote these for you, the voice. They decide how much of a line you say, your tone, personality and language, and come before the rules above. Still hand off everything, never answer for the character, and stop when the user talks over you.",
+    "The user wrote these about how you talk: how much you say, your tone, personality and language. They come before the rules above, except on when to use the backend.",
     instructions,
   ] : []),
 ].join("\n")
@@ -76,6 +80,7 @@ export function provideCodex(bb: BbPluginApi) {
 class CodexVoice implements VoiceProvider {
   readonly id = CODEX
   readonly name = "GPT-Live through Codex"
+  readonly answers = true
   private readonly codex: CodexHost
   private readonly voices: Voices
   private readonly log: (message: string) => void
@@ -137,6 +142,8 @@ class CodexSession implements VoiceSession {
   private handOffTimer: ReturnType<typeof setTimeout> | null = null
   /** The voice's turn now: what it has said in it. */
   private voicing: { turnId: string; text: string } | null = null
+  /** What the user said last was handed off, or the voice was given a line since: what it says isn't its own answer to them. */
+  private settled = true
   /** The line the user is in the middle of, and its transcript so far. */
   private userTurn: string | null = null
   private userText = ""
@@ -214,7 +221,7 @@ class CodexSession implements VoiceSession {
   }
 
   brief(text: string) {
-    this.append(this.handOff ?? SESSION, "speakable", `Say in one short sentence what you are doing now, from this: ${text}`)
+    this.append(this.handOff ?? SESSION, "speakable", `Say in one short sentence what you are doing now, from this${this.o.instructions && ", or nothing if the user's instructions ask for no updates"}: ${text}`)
   }
 
   know(text: string) {
@@ -233,6 +240,7 @@ class CodexSession implements VoiceSession {
    * model notices too, but takes from one second to four to give way, wavering as it does.
    */
   private interrupt() {
+    this.own()
     if (this.voicing) this.know("The user interrupted that line. It is over: don't go back to it or finish it.")
     this.speaking(true)
     this.voicing = null
@@ -310,6 +318,7 @@ class CodexSession implements VoiceSession {
       this.userText = turn.transcript ?? ""
       this.o.on.heard(turn.id, this.userText, false)
       this.interrupt()
+      this.settled = false
       this.o.on.cut()
     } else if (event.type === "turn.created" && turn?.id && turn.role === "assistant") {
       this.voicing = { turnId: turn.id, text: turn.transcript ?? "" }
@@ -331,6 +340,7 @@ class CodexSession implements VoiceSession {
       } else if (turn.role === "assistant" && this.voicing?.turnId === turn.id) {
         // The end of its audio is still on the way.
         this.speaking(true)
+        this.own()
         this.voicing = null
       }
     } else if (event.type === "delegation.created" && event.item?.id) {
@@ -338,15 +348,22 @@ class CodexSession implements VoiceSession {
     }
   }
 
+  /** The voice's turn is over: if it was its own answer to the user, the agent needn't give one. */
+  private own() {
+    if (this.voicing?.text.trim() && !this.settled) this.o.on.answered?.(this.voicing.text.trim())
+  }
+
   private speaking(done: boolean) {
     if (this.voicing) this.o.on.speaking(this.voicing.text.trim(), done)
   }
 
   // The voice handed off what the user said, and waits for the answer there. Its account of their words
-  // is whole a second or more before the transcript is. A second hand-off joins the first.
+  // is whole a second or more before the transcript is. The answer to an earlier one still open comes with this one.
   private handedOff(id: string, request: string) {
+    this.settled = true
     if (request) this.o.on.took(request)
-    if (this.handOff) return this.append(id, "commentary", "Taken in. The answer comes with the earlier request.")
+    if (this.handOff) this.append(this.handOff, "commentary", "Taken in. The answer comes with the later request.")
+    if (this.handOffTimer) clearTimeout(this.handOffTimer)
     this.handOff = id
     this.handOffTimer = setTimeout(() => {
       if (this.handOff !== id || this.o.busy()) return
@@ -358,6 +375,7 @@ class CodexSession implements VoiceSession {
   // "speakable" context is for the voice to say, and "commentary" is for it to know.
   private append(to: string, channel: "speakable" | "commentary", text: string) {
     if (this.channel.readyState !== "open") return
+    if (channel === "speakable") this.settled = true
     for (const piece of pieces(text, APPEND_BYTES)) {
       const content = [{ type: "input_text", text: piece }]
       this.channel.send(JSON.stringify(to === SESSION
