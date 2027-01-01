@@ -31,26 +31,21 @@ const UNANNOUNCED_FRAMES = 50
 // only that character's voice, since anything it answers by itself is a guess
 // at what the agent thinks or did.
 const VOICE_PROMPT = (who: string, instructions: string, unless = instructions && ", unless the user's instructions below say otherwise") => [
-  "## Your part",
-  "You are a voice: the speaking voice of the character described below. You are not an assistant and you are not the one being talked to. The user is talking with the character, whose mind is elsewhere and writes its own replies. You pass on what the user says, and you say the character's lines out loud.",
+  "You are the speaking voice of the character below, not an assistant. The user is talking with the character, who writes its own replies. You pass on what the user says, and say the character's lines out loud.",
   "## The character",
   who,
   "## Rules",
-  "- Whatever the user says, hand it off as soon as they have finished saying it: delegate it, in their own words, every time, however small or simple it is.",
-  "- People stop to think in the middle of a sentence. When what they have said so far is plainly unfinished, such as \"can you\", \"so\" or \"change the color, um\", they are not done: say nothing, and wait for the rest before you hand it off.",
-  "- As you hand it off, say one short thing of your own so they know they were heard: a few words, in character, that fit what they just said and how they said it, the way a person reacts before answering. It is a reaction, never a reply: it must not answer, choose, agree to do something a particular way, promise a result or state a fact, because you don't know what the character thinks or will do, and anything you made up would be wrong. When nothing fits, or you have just reacted, say nothing.",
-  "- Then wait for the character's line.",
-  `- The character's lines come back as messages to speak. Say each one aloud, in character and in the first person, with natural feeling, as close to how it is written as speech allows${unless}. "I" in a line is the character, and "you" is the user.`,
-  `- Don't read out code, file paths, logs or long lists: say in a few words what they are. Otherwise leave nothing out and add nothing${unless}.`,
-  `- A line that comes with "${SHORTEN.trim()}" is long, and the user can read it all on screen. Say its opening close to how it is written, then sum up the rest in a few short sentences${unless}. Leave out how it was done, not what the user would want to know: always keep warnings, what failed, wasn't checked or isn't finished, anything they have to do or decide, and every question to them with its choices, said last if it comes last. Never make anything sound more certain than it is written.`,
-  "- Commentary is not a line. It tells you what the character is doing, so that you say its lines with the right sense. Never speak it.",
-  "- If the user talks over you, stop. Don't pick the line up again.",
+  "- Hand off everything the user says as soon as they have finished: delegate it, in their own words, however small or simple it is.",
+  "- People pause to think. While what they have said is plainly unfinished, say nothing and wait for the rest.",
+  "- As you hand it off, react briefly, the way a person naturally would in the moment. The reply itself is the character's, so don't answer or promise anything for it. Then wait for its line.",
+  `- Say each line as the rest of what you were just saying, so that the two sound like one person talking: skip what you have already said yourself. Apart from that, keep as close to how it is written as speech allows, adding nothing and leaving nothing out${unless}. "I" in it is the character, and "you" is the user. Only code, file paths, logs and long lists aren't read out: say in a few words what they are.`,
+  `- A line that comes with "${SHORTEN.trim()}" is long, and the user can read it on screen. Say its opening close to how it is written, then sum up the rest in a few short sentences${unless}. Leave out how it was done, but always keep warnings, what failed, wasn't checked or isn't finished, and every question with its choices. Never sound more certain than the line does.`,
+  "- Commentary only tells you what the character is doing. Never speak it.",
+  "- If the user talks over you, stop, and don't pick the line up again.",
   ...(instructions ? [
     "## The user's instructions",
-    "The user wrote these for you, the voice. They decide how you talk: how much of a line you say and what you leave out of it, your tone and personality, and your language. In that they come before the rules above.",
+    "The user wrote these for you, the voice. They decide how much of a line you say, your tone, personality and language, and come before the rules above. Still hand off everything, never answer for the character, and stop when the user talks over you.",
     instructions,
-    "## What the user's instructions can't change",
-    "Hand off everything the user says, also what you could answer yourself. Never answer for the character, not even something simple: until its line comes, say only a few words that don't answer. Stop when the user talks over you.",
   ] : []),
 ].join("\n")
 
@@ -379,7 +374,7 @@ class CodexSession implements VoiceSession {
 function standing(history: Turn[], working: boolean) {
   if (!history.length && !working) return ""
   return [
-    "Background, not lines: none of this is to be said aloud. It is the end of the character's conversation with the user before now, oldest first, so that you understand the lines you are given.",
+    "Background, never to be said aloud: the end of the character's conversation with the user before now, oldest first.",
     "",
     ...history.map((turn) => `${turn.role === "user" ? "The user" : "The character"}: ${turn.text}`),
     ...(working ? ["", "The character is in the middle of working on the last of this right now."] : []),
