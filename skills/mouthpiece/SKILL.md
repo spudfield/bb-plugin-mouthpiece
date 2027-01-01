@@ -19,7 +19,7 @@ While the user talks, their words reach you as ordinary messages, each with a no
 - Speaking interrupts the voice.
 - In a new thread, the first thing the user says starts the thread. Sending a typed message there instead starts the thread and stops talking.
 - Talking goes on while the user looks at another page. The bottom of the sidebar then shows the thread's title, which leads back to it, the talk indicator, and buttons to mute and stop. On a phone, or with the sidebar closed, a small bar at the top of the page does.
-- The voice answers small things by itself, such as a sum or a thank you. You are told what it said with the user's next words, and it isn't in the thread.
+- The voice answers small things, such as a sum or a thank you, by itself. They don't show in the thread, and you hear of them with the user's next message.
 - The voice doesn't read out code, file paths, logs or long lists: it says in a few words what they are. It gets only the first 4,000 characters of your final message.
 - Saying just "stop" or "cancel" while you work stops your turn. So do short forms such as "cancel that" or "please stop". Any longer sentence with those words reaches you as an ordinary message.
 - A thread has one talk at a time, and so do all BB windows of one browser: starting another ends the first.
@@ -31,7 +31,7 @@ To get there: right-click the sound wave button and press "Mouthpiece settings",
 
 | Setting | Key | What it does |
 |---|---|---|
-| Custom instructions | `instructions` | How the voice talks: tone, language, how much of an answer it says, whether it gives updates while you work. By default the voice shortens answers of more than about 60 words. "Read long answers in full." turns that off. Applies from the next talk. You get them too, for when to speak up. |
+| Custom instructions | `instructions` | How the voice talks: tone, language, how much of an answer it says, and whether you give updates while you work. By default the voice shortens answers of more than about 60 words. "Read long answers in full." turns that off. Applies from the next talk. |
 | Idle timeout | `idleMinutes` | Talking stops by itself after this many minutes with nobody talking and you not working. Default 5. `0` means never. |
 | Timeout when working | `awayMinutes` | Talking stops by itself after this many minutes without the user saying or typing anything to you, even while you work. Your work goes on. Default 30. `0` means never. |
 | Visual indicator | | What moves over the message box while the user talks. |

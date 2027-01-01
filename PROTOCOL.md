@@ -102,7 +102,7 @@ Only with a `client` agent. `event` and `text` say what the agent did:
 | `event` | Meaning | `text` |
 |---|---|---|
 | `step` | It started doing something, including work the user didn't ask for out loud | What it is doing, such as "Running command: npm test", or empty if all that is known is that it is working. Not spoken |
-| `note` | It wrote a message while working | The message. Spoken as written, or shorter if it is long, when the user is waiting for an answer. Otherwise it is summed up aloud in a sentence. When several wait to be said, only the newest is. The note with the user's words tells the agent how often to write them |
+| `note` | It wrote a message while working | The message. Spoken as written, or shorter if it is long, when the user is waiting for an answer. Otherwise it is summed up aloud in a sentence. If several are waiting, only the newest is said |
 | `reply` | Its turn ended | Its final message, or empty if it wrote none. One of more than about 60 words is said shorter |
 | `asks` | It needs the user: a question or an approval | What it asks |
 | `failed` | Its turn failed, or a `request` could not reach it | Why |
@@ -188,8 +188,8 @@ The user started talking, or the voice cut itself off. The client must drop any 
 
 Only with a `client` agent. The client answers both with `agent` messages.
 
-- `request`: the client gives the agent `text`, what the user just said, as their message, or as their answer to a question the agent is waiting on. `steer` is true when the agent is in the middle of a turn. What the user says comes as `request`s, one to three seconds after they finish. The voice answers small things by itself: those don't come, and `heard` goes empty without a `request`. One sentence comes as several only if they pause in it for four seconds or so.
-- `note`, with a `request`: tells the agent that the words were spoken and how to answer. The client gives it to the agent as it is, along with `text`, and doesn't show it to the user. The first one of a call says it all and later ones only that the words were spoken, and either what the voice answered by itself since the last. So when `text` didn't reach the agent, or answered a question, the client keeps its `note` and gives that with the next message instead of the next one's own. Since Mouthpiece 0.1.1.
+- `request`: the client gives the agent `text`, what the user just said, as their message, or as their answer to a question the agent is waiting on. `steer` is true when the agent is in the middle of a turn. What the user says comes as `request`s, one to three seconds after they finish. What the voice answers by itself, such as a thank you, never comes: `heard` just goes empty. One sentence comes as several only if they pause in it for four seconds or so.
+- `note`, with a `request`: tells the agent that the words were spoken and how to answer. The client gives it to the agent as it is, along with `text`, and doesn't show it to the user. The first one of a call says it all and later ones only that the words were spoken. Any of them can add what the voice answered by itself before it. So when `text` didn't reach the agent, or answered a question, the client keeps its `note` and gives that with the next message instead of the next one's own. Since Mouthpiece 0.1.1.
 - `stop`: the client stops the agent's turn. It is sent when the user says just "stop" or "cancel" (or a short form such as "cancel that") while the agent is working. Those words don't also come as a `request`.
 
 ```json

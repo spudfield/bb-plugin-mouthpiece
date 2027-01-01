@@ -27,7 +27,7 @@ export default async function plugin(bb: BbPluginApi) {
       type: "string",
       experimental_multiline: true,
       label: "Custom instructions",
-      description: "How to talk with you, for example \"Read long answers in full. Never give updates while working. Dry and grumpy.\"",
+      description: "Tell the voice how to talk, for example \"Read long answers in full. Never give updates while working. Dry and grumpy.\"",
       default: "",
     },
     idleMinutes: {
