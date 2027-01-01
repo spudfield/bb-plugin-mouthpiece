@@ -21,6 +21,8 @@ const APPEND_BYTES = 500 // the voice session takes context in pieces of at most
 const LIVE_MS = 12_000
 // A hand-off with nothing sent to the agent after this long has no answer coming.
 const IDLE_HAND_OFF_MS = 6_000
+// The voice begins on a line about a second after it gets it, and on a very long one up to 2.4, if it does at all.
+const BEGINS_MS = 3_000
 // The voice's sound can start this many frames before its turn is announced.
 const EARLY_FRAMES = 20
 // This many frames of it with no turn ever announced: ChatGPT announces them some other way now.
@@ -113,6 +115,7 @@ class CodexVoice implements VoiceProvider {
 }
 
 class CodexSession implements VoiceSession {
+  readonly beginsWithin = BEGINS_MS
   private readonly codex: CodexHost
   private readonly o: SessionOptions
   private pc = new RTCPeerConnection({
@@ -229,7 +232,8 @@ class CodexSession implements VoiceSession {
   }
 
   settle(silent: boolean) {
-    if (silent && this.handOff) this.know("Done, with nothing more to say.")
+    // Told "Done", it would say that the work is done. The agent may have written its answer where only the user's screen shows it.
+    if (silent && this.handOff) this.know("Passed on.")
     this.handOff = null
     if (this.handOffTimer) clearTimeout(this.handOffTimer)
     this.handOffTimer = null

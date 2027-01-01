@@ -3,7 +3,7 @@
 // again if it never began on it.
 import type { VoiceSession } from "../provider.ts"
 
-// A voice that hasn't begun on a line by then never will.
+// A voice that hasn't begun on a line by then never will, unless its provider says sooner.
 const BEGIN_MS = 5_000
 // What the voice begins sooner than this after a line is still its reaction to the user.
 const TAKEN_IN_MS = 400
@@ -11,10 +11,13 @@ const TAKEN_IN_MS = 400
 const REACT_MS = 400
 // A voice that has made no sound for this long is done, whether it said so or not.
 const STUCK_MS = 8_000
+// How the work is going waits this long: an agent's last words can come as that, and right after as its reply.
+const BRIEF_MS = 300
 // How much of what the agent did lately the voice is told with a line.
 const BACKGROUND = 5
 
-type Line = { how: "say" | "shorten" | "brief"; text: string; asks: boolean; again: boolean }
+/** asks: the question in it for the user, or "". at: when the agent wrote it. */
+type Line = { how: "say" | "shorten" | "brief"; text: string; asks: string; again: boolean; at: number }
 
 export class Lines {
   private readonly session: () => VoiceSession | null
@@ -34,14 +37,14 @@ export class Lines {
 
   add(how: Line["how"], text: string, asks = false) {
     // How the work was going before this is old news.
-    for (const { how, text } of this.waiting) if (how === "brief") this.know(text)
+    for (const line of this.waiting) if (line.how === "brief" && line.text !== text) this.know(line.text)
     this.waiting = this.waiting.filter((line) => line.how !== "brief")
-    this.waiting.push({ how, text, asks, again: false })
+    this.waiting.push({ how, text, asks: asks ? text : "", again: false, at: Date.now() })
   }
 
   /** The agent has the user's next words: what it said before them is old news. Its questions still wait for them. */
   moveOn() {
-    this.waiting = this.waiting.filter((line) => line.asks)
+    this.waiting = this.waiting.filter((line) => line.asks).map((line) => ({ ...line, how: "say", text: line.asks }))
   }
 
   /** Something the voice should know when it says the next line. */
@@ -92,11 +95,12 @@ export class Lines {
     if (this.speaking && now - this.soundAt > STUCK_MS) this.spoke(true)
     if (userTalking || this.speaking || now < this.freeAt) return
     if (this.given) {
-      if (now - this.given.at < BEGIN_MS) return
-      this.takeBack()
+      if (now - this.given.at < (this.session()?.beginsWithin ?? BEGIN_MS)) return
+      this.passedOver()
     }
-    const session = this.session(), line = this.waiting.shift()
-    if (!session || !line) return
+    const session = this.session(), line = this.waiting[0]
+    if (!session || !line || (line.how === "brief" && now - line.at < BRIEF_MS)) return
+    this.waiting.shift()
     for (const text of this.background.splice(0)) session.know(text)
     session[line.how](line.text)
     this.given = { line, at: now }
@@ -104,6 +108,17 @@ export class Lines {
       this.over = false
       session.settle(false)
     }
+  }
+
+  /** The voice never began on its line. With another waiting, both are given as one, which costs no time. */
+  private passedOver() {
+    const line = this.given?.line, next = this.waiting[0]
+    if (!line || line.again || line.how === "brief" || !next || next.how === "brief") return this.takeBack()
+    this.waiting[0] = {
+      how: line.how === "shorten" ? "shorten" : next.how, text: `${line.text} ${next.text}`,
+      asks: `${line.asks} ${next.asks}`.trim(), again: false, at: next.at,
+    }
+    this.given = null
   }
 
   /** The line is given once more, and only once. Not how the work is going: by then it is old, or the user wants no updates. */

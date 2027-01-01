@@ -94,6 +94,8 @@ export interface VoiceEvents {
  * and `speaking` have it. A line that the voice doesn't begin on is given once more. `hear`, `settle` and `close` may be called before it is live.
  */
 export interface VoiceSession {
+  /** A line this voice hasn't begun on after this many milliseconds it never will: it is given again then. 5,000 when left out. */
+  readonly beginsWithin?: number
   /** 20 ms of the user's microphone, or of silence, every 20 ms of real time, at the rate the provider `hears`. Those that come before the session is live can be dropped. */
   hear(frame: Buffer): void
   /** A line of the agent's, to say aloud as written. */
